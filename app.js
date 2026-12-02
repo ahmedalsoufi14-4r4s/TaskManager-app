@@ -79,10 +79,10 @@ let selecting = false;
 let currentSort = localStorage.getItem('sort') || 'deadline';
 
 // Order the groups appear in the list (titles come from i18n.js)
-const GROUPS = ['overdue', 'today', 'upcoming', 'completed'];
+const GROUPS = ['overdue', 'today', 'upcoming', 'completed', 'nodate'];
 const GROUP_ICONS = {
   overdue: 'alarm-clock', today: 'sun', upcoming: 'calendar-days', completed: 'circle-check',
-  related: 'sparkles',
+  nodate: 'calendar-off', related: 'sparkles',
 };
 
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
@@ -101,8 +101,14 @@ let lastCounts = {};
 // Tasks shown last time as meaning matches; newly found ones fade in
 let lastRelated = new Set();
 
+// A deadline is optional: a task without one has an empty datetime. It
+// never locks, never becomes overdue and never reminds.
+function hasDate(task) {
+  return getTime(task) !== Infinity;
+}
+
 function isLocked(task) {
-  return new Date(task.datetime) <= new Date();
+  return hasDate(task) && new Date(task.datetime) <= new Date();
 }
 
 // Overdue is derived, never stored: deadline passed and not completed.
@@ -121,6 +127,7 @@ function isDueToday(task) {
 
 function getGroup(task) {
   if (task.completed) return 'completed';
+  if (!hasDate(task)) return 'nodate';
   if (isOverdue(task)) return 'overdue';
   return isDueToday(task) ? 'today' : 'upcoming';
 }
@@ -157,7 +164,8 @@ function renderTasks(filtered = tasks, related = []) {
   let order = firstRender ? 3 : 0;
 
   if (filtered.length === 0 && related.length === 0) {
-    emptyStateEl.querySelector('p').textContent = t(tasks.length ? 'empty.filtered' : 'empty.none');
+    emptyStateEl.querySelector('.empty-text').textContent = t(tasks.length ? 'empty.filtered' : 'empty.none');
+    renderEmptyExamples(!tasks.length);
     // Smart search may still find some by meaning
     emptyStateEl.style.display = window.smartWaiting?.() ? 'none' : 'block';
   } else {
@@ -238,8 +246,8 @@ function renderTaskRow(task, related = false) {
     ? `<span class="task-related" title="${t('task.related')}"><i data-lucide="sparkles" aria-hidden="true"></i><span class="sr-only">${t('task.related')}</span></span>`
     : '';
   const sampleTag = task.sample ? `<span class="task-sample">${t('sample.tag')}</span>` : '';
-  // A bell with the task's reminder, if it has one
-  const reminder = taskReminder(task);
+  // A bell with the task's reminder, if it has one (never without a date)
+  const reminder = hasDate(task) ? taskReminder(task) : null;
   const reminderTag = reminder === null ? '' : `<span class="task-reminder" title="${escapeHTML(t('reminder.title', { value: reminderText(reminder) }))}">
         <i data-lucide="bell" aria-hidden="true"></i><span class="sr-only">${escapeHTML(t('field.reminder'))}: </span>${escapeHTML(reminderText(reminder, true))}</span>`;
   row.innerHTML = `
@@ -554,17 +562,22 @@ function updateDeadlineSummary() {
   const time = timeResult && timeResult.time;
   const period = timeResult ? timeResult.period : timePeriod;
 
+  // Both fields empty: a task with no date, and so no reminder
+  const noDate = formHasNoDate();
+  setReminderEnabled(!noDate);
+
   ampmButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.period === period)));
   moveIndicator(ampmButtons[0].parentElement);
   document.querySelectorAll('[data-quick-date]').forEach(chip => {
-    chip.setAttribute('aria-pressed', String(quickDate(chip.dataset.quickDate) === date));
+    const key = chip.dataset.quickDate;
+    chip.setAttribute('aria-pressed', String(key === 'none' ? noDate : quickDate(key) === date));
   });
   document.querySelectorAll('[data-quick-time]').forEach(chip => {
     chip.setAttribute('aria-pressed', String(chip.dataset.quickTime === time));
   });
 
   if (!date || !time) {
-    deadlineSummary.textContent = t(!date && !time ? 'deadline.pickBoth'
+    deadlineSummary.textContent = t(noDate ? 'deadline.none'
       : !date ? 'deadline.pickDate' : 'deadline.pickTime');
     deadlineWarning.hidden = true;
     updateReminderNotes(null);
@@ -593,6 +606,10 @@ function updateDeadlineSummary() {
   }
   deadlineSummary.textContent = text;
   deadlineWarning.hidden = !isOverdue(task);
+}
+
+function formHasNoDate() {
+  return !inputDate.value.trim() && !inputTime.value.trim();
 }
 
 // ── Reminder ──
@@ -639,6 +656,12 @@ function renderReminderUnits() {
   reminderPhrase.textContent = inputReminder.value === 'custom' && !reminder.error ? reminderText(reminder.value) : '';
 }
 
+// A task with no date has no reminder: the fields wait until a date is set
+function setReminderEnabled(on) {
+  document.getElementById('reminder-group').classList.toggle('off', !on);
+  [inputReminder, inputReminderAmount, inputReminderUnit].forEach(field => { field.disabled = !on; });
+}
+
 // Puts a reminder (minutes or null) into the field
 function setReminderField(minutes) {
   clearFieldError(inputReminderAmount);
@@ -672,7 +695,7 @@ function readReminder() {
 // and returns when the reminder comes (ms) or null
 function updateReminderNotes(datetime) {
   const reminder = readReminder();
-  const on = !reminder.error && reminder.value !== null;
+  const on = !inputReminder.disabled && !reminder.error && reminder.value !== null;
   const due = datetime ? new Date(datetime).getTime() : NaN;
   const remindAt = on && !Number.isNaN(due) ? due - reminder.value * 60000 : null;
   const now = Date.now();
@@ -751,9 +774,21 @@ function clearDeadlineErrors() {
   deadlineSummary.hidden = false;
 }
 
+// No date clears both fields. A date picked with no time yet gets the
+// next full hour, as a new task does.
 document.querySelectorAll('[data-quick-date]').forEach(chip => {
   chip.addEventListener('click', () => {
-    inputDate.value = toDateText(quickDate(chip.dataset.quickDate));
+    if (chip.dataset.quickDate === 'none') {
+      inputDate.value = '';
+      inputTime.value = '';
+    } else {
+      inputDate.value = toDateText(quickDate(chip.dataset.quickDate));
+      if (!inputTime.value.trim()) {
+        const time = defaultDeadline().slice(11);
+        inputTime.value = toTimeFieldText(time);
+        timePeriod = Number(time.slice(0, 2)) < 12 ? 'AM' : 'PM';
+      }
+    }
     clearDeadlineErrors();
     updateDeadlineSummary();
   });
@@ -954,7 +989,7 @@ inputName.addEventListener('input', () => clearFieldError(inputName));
 
 // Tooltips with the real dates behind the quick date buttons
 function updateQuickDateTitles() {
-  document.querySelectorAll('[data-quick-date]').forEach(chip => {
+  document.querySelectorAll('[data-quick-date]:not([data-quick-date="none"])').forEach(chip => {
     chip.title = formatLongDate(new Date(`${quickDate(chip.dataset.quickDate)}T00:00`));
   });
 }
@@ -1025,20 +1060,26 @@ inputLabel.addEventListener('change', () => {
 const toastEl      = document.getElementById('toast');
 const toastMessage = document.getElementById('toast-message');
 const toastAction  = document.getElementById('toast-action');
+const toastAction2 = document.getElementById('toast-action-2');
 
 let toastTimer = null;
 let toastCallback = null;
 let toastText = null;
 let toastActionKey = null;
+// The second button: { key, run } or null
+let toastExtra = null;
 
 // Short message at the bottom of the screen, with an optional action
-// button (used for Undo). Hides itself after 6 seconds. getText returns
-// the message in the current language, so it follows a language switch.
-function showToast(getText, actionKey = null, onAction = null) {
+// button (used for Undo) and a second one (extra: { key, run }). Hides
+// itself after 6 seconds. getText returns the message in the current
+// language, so it follows a language switch.
+function showToast(getText, actionKey = null, onAction = null, extra = null) {
   toastText = getText;
   toastActionKey = actionKey;
+  toastExtra = extra;
   renderToast();
   toastAction.hidden = !actionKey;
+  toastAction2.hidden = !extra;
   toastCallback = onAction;
   toastEl.classList.add('active');
   clearTimeout(toastTimer);
@@ -1049,6 +1090,7 @@ function renderToast() {
   if (!toastText) return;
   toastMessage.textContent = toastText();
   toastAction.textContent = toastActionKey ? t(toastActionKey) : '';
+  if (toastExtra) toastAction2.textContent = t(toastExtra.key);
 }
 
 function hideToast() {
@@ -1061,6 +1103,14 @@ toastAction.addEventListener('click', () => {
   clearTimeout(toastTimer);
   hideToast();
   if (callback) callback();
+});
+
+toastAction2.addEventListener('click', () => {
+  const run = toastExtra && toastExtra.run;
+  clearTimeout(toastTimer);
+  hideToast();
+  toastExtra = null;
+  if (run) run();
 });
 
 // ─── EVENTS ──────────────────────────────────────────
@@ -1091,27 +1141,31 @@ function saveTask(completed) {
   }
   clearFieldError(inputName);
 
-  if (!dateResult || dateResult.error) {
-    showFieldError(inputDate, dateResult ? dateResult.error : () => t('deadline.pickDate'));
-    return false;
-  }
+  // Both deadline fields empty: no date (an empty datetime), no reminder
+  let datetime = '';
+  if (!formHasNoDate()) {
+    if (!dateResult || dateResult.error) {
+      showFieldError(inputDate, dateResult ? dateResult.error : () => t('deadline.pickDate'));
+      return false;
+    }
 
-  if (!timeResult) {
-    showFieldError(inputTime, inputTime.value.trim()
-      ? () => t('error.timeFormat', { example: formatClock(14, 30) })
-      : () => t('error.time'));
-    return false;
+    if (!timeResult) {
+      showFieldError(inputTime, inputTime.value.trim()
+        ? () => t('error.timeFormat', { example: formatClock(14, 30) })
+        : () => t('error.time'));
+      return false;
+    }
+    inputDate.value = toDateText(dateResult.date);
+    inputTime.value = toTimeFieldText(timeResult.time);
+    timePeriod = timeResult.period;
+
+    // Same "YYYY-MM-DDTHH:mm" format as before. Going through Date turns a
+    // time skipped by a clock change into the real one.
+    datetime = toDatetimeValue(new Date(`${dateResult.date}T${timeResult.time}`));
   }
   clearDeadlineErrors();
-  inputDate.value = toDateText(dateResult.date);
-  inputTime.value = toTimeFieldText(timeResult.time);
-  timePeriod = timeResult.period;
 
-  // Same "YYYY-MM-DDTHH:mm" format as before. Going through Date turns a
-  // time skipped by a clock change into the real one.
-  const datetime = toDatetimeValue(new Date(`${dateResult.date}T${timeResult.time}`));
-
-  const reminder = readReminder();
+  const reminder = datetime ? readReminder() : { value: null };
   if (reminder.error) {
     reminderError.hidden = false;
     showFieldError(inputReminderAmount);
@@ -1157,6 +1211,197 @@ function saveTask(completed) {
   else if (passed && notificationState() === 'on') showToast(() => t('toast.reminderPassed'));
   return true;
 }
+
+// ─── QUICK ADD ───────────────────────────────────────
+// The bar at the top of the list: Enter adds the task at once, with Undo
+// and Edit in the toast. Here it reads today, tomorrow (اليوم، بكرة) and
+// times like 7pm, 19:30 or 7 مساء; with AI features on, ai.js reads the
+// words instead (aiQuickRead) and this reading is the fallback. More
+// options opens the full form with what was typed.
+const quickInput = document.getElementById('ai-quick-input');
+const quickGo    = document.getElementById('btn-ai-go');
+const quickMore  = document.getElementById('btn-quick-more');
+let quickReading = false;
+
+// A word or time counts only on its own: "7 مع" or "20 صفحة" is no time
+const QUICK_END = '(?=$|[\\s.,،!?؟])';
+const QUICK_AT = '(?:(?:at|@|الساعة|الساعه|ساعة)\\s*)?';
+const QUICK_DAY = new RegExp(`(^|\\s)(today|tonight|tomorrow|tmrw|اليوم|الليلة|بكرة|بكره|بكرا|غدًا|غداً|غدا)${QUICK_END}`, 'i');
+const QUICK_TIME_12 = new RegExp(`(^|\\s)${QUICK_AT}(\\d{1,2})(?:[:.](\\d{2}))?\\s*`
+  + `(am|pm|a\\.m\\.|p\\.m\\.|صباحًا|صباحاً|صباحا|الصبح|ص|مساءً|مساءا|مساء|المساء|م|العصر|المغرب|بالليل)${QUICK_END}`, 'i');
+const QUICK_TIME_24 = new RegExp(`(^|\\s)${QUICK_AT}([01]?\\d|2[0-3]):([0-5]\\d)${QUICK_END}`, 'i');
+const QUICK_TOMORROW = /^(tomorrow|tmrw|بكر|غد)/i;
+const QUICK_AM = /^(am|a\.m\.|ص)/i;
+
+// { name, date: "YYYY-MM-DD" or null, time: "HH:MM" or null }. Digits are
+// read as 0-9 but the name keeps the words exactly as typed.
+function parseQuickText(text) {
+  const plain = normalizeDigits(text);
+  const cut = [];
+  let date = null;
+  let time = null;
+
+  const day = plain.match(QUICK_DAY);
+  if (day) {
+    date = quickDate(QUICK_TOMORROW.test(day[2]) ? 'tomorrow' : 'today');
+    cut.push([day.index + day[1].length, day.index + day[0].length]);
+  }
+
+  const twelve = plain.match(QUICK_TIME_12);
+  const hours12 = twelve && Number(twelve[2]);
+  if (twelve && hours12 >= 1 && hours12 <= 12 && Number(twelve[3] || 0) < 60) {
+    const hours = hours12 % 12 + (QUICK_AM.test(twelve[4]) ? 0 : 12);
+    time = `${pad(hours)}:${pad(Number(twelve[3] || 0))}`;
+    cut.push([twelve.index + twelve[1].length, twelve.index + twelve[0].length]);
+  } else {
+    const clock = plain.match(QUICK_TIME_24);
+    if (clock) {
+      time = `${pad(Number(clock[2]))}:${clock[3]}`;
+      cut.push([clock.index + clock[1].length, clock.index + clock[0].length]);
+    }
+  }
+
+  // The same characters come out of the words as typed (digits map one to one)
+  let name = text;
+  cut.sort((a, b) => b[0] - a[0]).forEach(([from, to]) => {
+    name = `${name.slice(0, from)} ${name.slice(to)}`;
+  });
+  name = name.replace(/\s+/g, ' ').trim()
+    .replace(/\s+(at|on|by|في|يوم)$/i, '').replace(/^[\s,.،-]+|[\s,.،-]+$/g, '');
+  return { name: name || text.trim(), date, time };
+}
+
+// The task's datetime from a read date and time, or '' for no date. A
+// time alone is today if still ahead, otherwise tomorrow; a day alone is
+// the end of today, or 9 AM on a later day.
+function quickDeadline(date, time) {
+  if (!date && !time) return '';
+  if (!date) {
+    const now = toDatetimeValue(new Date());
+    date = now.slice(11) < time ? now.slice(0, 10) : quickDate('tomorrow');
+  }
+  if (!time) time = date === quickDate('today') ? '23:59' : '09:00';
+  return toDatetimeValue(new Date(`${date}T${time}`));
+}
+
+// Adds a task read from words: { name, date, time } and, from AI
+// features, label, priority and reminder
+function addQuickTask(fields) {
+  const datetime = quickDeadline(fields.date, fields.time);
+  const reminder = !datetime ? null
+    : fields.reminder !== undefined && validReminder(fields.reminder) ? fields.reminder : defaultReminder();
+  // Same fields, in the same order, as the form saves
+  const task = {
+    id:        generateId(),
+    name:      fields.name,
+    datetime,
+    label:     fields.label || 'other',
+    priority:  PRIORITY_RANK[fields.priority] === undefined ? 'low' : fields.priority,
+    completed: false,
+    reminder,
+  };
+  tasks.push(task);
+  saveTasks();
+  applyFilterAndSearch();
+  checkNotifications();
+  showToast(() => datetime ? t('toast.added', { date: formatDate(datetime) }) : t('toast.addedNoDate'),
+    'toast.undo', () => removeAddedTask(task.id),
+    { key: 'task.edit', run: () => openTask(task.id) });
+  return task;
+}
+
+// Undo for a task just added: it fades out, with no toast of its own
+function removeAddedTask(id) {
+  if (!tasks.some(task => task.id === id)) return;
+  const before = listPositions();
+  fadeOutRows(new Set([id]));
+  tasks = tasks.filter(task => task.id !== id);
+  selectedIds.delete(id);
+  saveTasks();
+  applyFilterAndSearch();
+  slideIntoPlace(before);
+  seenIds.delete(id);
+}
+
+const aiTurnedOn = () => localStorage.getItem('ai') === 'on';
+
+async function quickAdd() {
+  const text = quickInput.value.trim();
+  if (!text || quickReading || window.aiQuickBusy?.()) return;
+  let fields = null;
+  if (aiTurnedOn() && window.aiQuickRead) {
+    quickReading = true;
+    fields = await window.aiQuickRead(text);
+    quickReading = false;
+  }
+  // Words typed meanwhile stay in the bar
+  if (quickInput.value.trim() === text) quickInput.value = '';
+  renderQuickBar();
+  addQuickTask(fields || parseQuickText(text));
+}
+
+function renderQuickBar() {
+  quickGo.disabled = !quickInput.value.trim();
+}
+
+quickInput.addEventListener('input', renderQuickBar);
+quickInput.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || e.repeat) return;
+  e.preventDefault();
+  quickAdd();
+});
+quickGo.addEventListener('click', quickAdd);
+
+// The full form. With AI features on, ai.js reads the words into it as
+// before; otherwise the name, date and time read here fill it.
+quickMore.addEventListener('click', () => {
+  const text = quickInput.value.trim();
+  if (text && aiTurnedOn() && window.aiFillForm) {
+    window.aiFillForm(text);
+    return;
+  }
+  openModal();
+  if (!text) return;
+  const fields = parseQuickText(text);
+  inputName.value = fields.name;
+  if (fields.date || fields.time) setDeadline(quickDeadline(fields.date, fields.time));
+  quickInput.value = '';
+  renderQuickBar();
+});
+
+// ── Empty state examples ──
+// With no tasks at all, three examples in the current language; a tap adds
+// one the way the quick add bar would
+const emptyExamples = document.getElementById('empty-examples');
+const emptyExampleList = emptyExamples.querySelector('.empty-example-list');
+const EXAMPLE_KEYS = ['empty.example1', 'empty.example2', 'empty.example3'];
+let examplesLang = null;
+
+function renderEmptyExamples(show) {
+  emptyExamples.hidden = !show;
+  if (!show || examplesLang === currentLang) return;
+  // Drawn again only for a new language, so focus stays put
+  examplesLang = currentLang;
+  emptyExampleList.replaceChildren(...EXAMPLE_KEYS.map(key => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip empty-example';
+    button.dataset.example = key;
+    button.dir = 'auto';
+    button.innerHTML = '<i data-lucide="plus" aria-hidden="true"></i><span></span>';
+    button.querySelector('span').textContent = t(key);
+    return button;
+  }));
+  lucide.createIcons({ root: emptyExampleList });
+}
+
+emptyExampleList.addEventListener('click', (e) => {
+  const button = e.target.closest('[data-example]');
+  if (!button) return;
+  const task = addQuickTask(parseQuickText(t(button.dataset.example)));
+  // The button is gone with the empty state: focus goes to the new card
+  rowFor(task.id)?.querySelector('.task-name').focus({ preventScroll: true });
+});
 
 // ─── TASK CARDS ──────────────────────────────────────
 
@@ -1913,6 +2158,7 @@ function loadAi() {
 
 function setAi(on, save = true) {
   prefAi.checked = on;
+  document.getElementById('welcome-ai').checked = on;
   if (save) localStorage.setItem('ai', on ? 'on' : 'off');
   document.documentElement.classList.toggle('ai-on', on);
   if (on) loadAi();
@@ -2022,11 +2268,51 @@ document.getElementById('btn-export').addEventListener('click', () => {
   downloadFile(t('report.file'), '﻿' + report, 'text/plain;charset=utf-8');
 });
 
-// Backup
-document.getElementById('btn-backup').addEventListener('click', () => {
-  const data = JSON.stringify(tasks, null, 2);
+// Backup. Tour samples are left out, as in localStorage.
+function backupTasks() {
+  const data = JSON.stringify(tasks.filter(task => !task.sample), null, 2);
   downloadFile('tasks-backup.json', data, 'application/json');
-});
+  localStorage.setItem('backupCheck', String(Date.now()));
+}
+
+document.getElementById('btn-backup').addEventListener('click', backupTasks);
+
+// Weekly backup reminder: tasks live only in this browser, so once a week
+// (counted from the last backup or reminder, or from when there were first
+// tasks) a toast offers a backup. It can be turned off in the menu or from
+// the toast. Never over another message, a dialog or the tour.
+const BACKUP_EVERY = 7 * 24 * 60 * 60 * 1000;
+const prefBackupReminder = document.getElementById('pref-backup-reminder');
+const backupReminderOn = () => localStorage.getItem('backupReminder') !== 'off';
+prefBackupReminder.checked = backupReminderOn();
+
+function setBackupReminder(on) {
+  prefBackupReminder.checked = on;
+  localStorage.setItem('backupReminder', on ? 'on' : 'off');
+}
+
+prefBackupReminder.addEventListener('change', () => setBackupReminder(prefBackupReminder.checked));
+
+function checkBackupReminder() {
+  if (!backupReminderOn() || !tasks.some(task => !task.sample)) return;
+  const now = Date.now();
+  const since = Number(localStorage.getItem('backupCheck'));
+  if (!since) {
+    localStorage.setItem('backupCheck', String(now));
+    return;
+  }
+  if (now - since < BACKUP_EVERY) return;
+  if (toastEl.classList.contains('active') || document.querySelector('.modal-overlay.active')
+    || asideOverlay.classList.contains('active') || document.documentElement.classList.contains('touring')) return;
+  localStorage.setItem('backupCheck', String(now));
+  showToast(() => t('toast.backupDue'), 'toast.backupNow', backupTasks, {
+    key: 'toast.backupOff',
+    run: () => {
+      setBackupReminder(false);
+      showToast(() => t('toast.backupOffDone'));
+    },
+  });
+}
 
 // Restore
 document.getElementById('btn-restore').addEventListener('click', () => {
@@ -2152,6 +2438,7 @@ prefLang.addEventListener('change', () => setLanguage(prefLang.value));
 window.addEventListener('storage', (e) => {
   if (e.key === 'lang' && e.newValue && e.newValue !== currentLang) setLanguage(e.newValue, false);
   if (e.key === 'ai') setAi(e.newValue === 'on', false);
+  if (e.key === 'backupReminder') prefBackupReminder.checked = e.newValue !== 'off';
   // Tasks changed in another tab show here at once (no Reload button)
   if (e.key === 'tasks') {
     // The tour's sample tasks stay
@@ -2175,6 +2462,7 @@ const welcomeTitle   = document.getElementById('welcome-title');
 const welcomeSamples = document.getElementById('welcome-samples');
 const welcomeText    = document.getElementById('welcome-text');
 const welcomeStart   = document.getElementById('btn-welcome-start');
+const welcomeAi      = document.getElementById('welcome-ai');
 let welcomeOpener = null;
 let welcomeFirst = false;
 const guideFiles = {};
@@ -2228,6 +2516,7 @@ function openWelcome(first, opener = document.activeElement) {
   welcomeStart.dataset.i18n = first ? 'welcome.basics' : 'welcome.start';
   [welcomeTitle, welcomeText, welcomeStart].forEach(el => { el.textContent = t(el.dataset.i18n); });
   welcomeSamples.checked = true;
+  welcomeAi.checked = prefAi.checked;
   welcomeOverlay.classList.remove('leaving');
   welcomeOverlay.classList.add('active');
   welcomeStart.focus();
@@ -2254,6 +2543,8 @@ welcomeStart.addEventListener('click', () => {
   startTour({ opener: welcomeOpener, samples: welcomeSamples.checked, basics: welcomeFirst });
 });
 document.getElementById('btn-welcome-skip').addEventListener('click', skipWelcome);
+// Turns AI features on (or off again) at once, like the menu's switch
+welcomeAi.addEventListener('change', () => setAi(welcomeAi.checked));
 welcomeOverlay.addEventListener('click', (e) => {
   if (e.target === welcomeOverlay) skipWelcome();
 });
@@ -2393,7 +2684,9 @@ function init() {
     if (updateOverdueTasks()) applyFilterAndSearch();
     else refreshRelativeTimes();
     checkNotifications();
+    checkBackupReminder();
   }, 30000);
+  setTimeout(checkBackupReminder, 3000);
 
   // Offline support. Relative path so it also works under /TaskManager-app/
   if ('serviceWorker' in navigator) {

@@ -2,7 +2,7 @@
 
 // Bump the version whenever a cached file changes. Installing a new
 // version deletes the old cache.
-const CACHE_NAME = 'task-manager-v26';
+const CACHE_NAME = 'task-manager-v29';
 
 // Paths are relative to this file, so the app works under /TaskManager-app/
 const APP_SHELL = [
@@ -23,6 +23,7 @@ const APP_SHELL = [
   'fonts/cairo-arabic.woff2',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/og-image.png',
 ];
 
 // Smart search runtime: fetched only when smart search is first turned on,

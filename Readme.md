@@ -6,7 +6,8 @@ A responsive task manager with add/edit/delete, labels, priorities, filtering, s
 
 - Add, edit, and delete tasks
 - Undo after deleting tasks
-- Name, date/time, label, and priority per task
+- Quick add bar at the top of the list: type "Gym tomorrow 7pm" (or «النادي بكرة 7 مساء») and press Enter to add it at once, with Undo and Edit; More options opens the full form
+- Name, optional date/time, label, and priority per task; tasks with no date go in a No date group and never become overdue
 - Mark tasks complete
 - Overdue state for missed deadlines, kept separate from completed tasks
 - Filter by All / Active / Overdue / Completed
@@ -15,19 +16,21 @@ A responsive task manager with add/edit/delete, labels, priorities, filtering, s
 - A reminder per task (none, at the deadline, 5 min to 1 day before, or a custom time), a default reminder for new tasks, and a bell on each card
 - Dark / light / system theme in purple and yellow, with a softly moving background
 - Export a readable .txt report
-- Backup and restore tasks as JSON
+- Backup and restore tasks as JSON, with a gentle weekly backup reminder that can be turned off
 - Data persists locally via localStorage
-- Tasks grouped into Overdue / Today / Upcoming / Completed, sorted by deadline or priority
+- Tasks grouped into Overdue / Today / Upcoming / Completed / No date, sorted by deadline or priority
+- Empty state with three example tasks to add in one tap
+- Link preview (Open Graph and Twitter tags with a 1200x630 image) for sharing on WhatsApp and elsewhere
 - Relative due times like "in 2 h" or "overdue by 1 day", refreshed every 30 seconds
 - Daily progress line ("4 of 9 done today") with a progress bar
 - Filter by label (custom labels included) and priority, combined with status and search
 - Installable as an app (PWA) and works offline
 - Keyboard shortcuts: N for a new task, Enter to save, Esc to close
-- Quick deadline entry: DD/MM/YYYY date with a calendar, 12-hour time with AM/PM, Today / Tomorrow / Next week and time buttons, with a preview and a warning for past times
+- Quick deadline entry: DD/MM/YYYY date with a calendar, 12-hour time with AM/PM, Today / Tomorrow / Next week / No date and time buttons, with a preview and a warning for past times
 - English and Arabic with a one-click switch: full right-to-left layout, Arabic dates and plurals, and a local Arabic font that works offline
 - Built-in guide: a welcome tour that points out every feature on the real page (with optional sample tasks), plus How to use and Help and tips in the menu
-- Optional AI features (off until turned on in the menu), using Claude through a small Cloudflare Worker:
-  - Quick add in plain English or Arabic (Saudi dialect included), typed or spoken, that fills the add form for review. Speech uses the browser's own recognition where it works; in Brave and browsers without it, the recording is turned into text by Whisper on Workers AI
+- Optional AI features (off until turned on in the menu or the welcome card), using Claude through a small Cloudflare Worker:
+  - Quick add read in plain English or Arabic (Saudi dialect included), typed or spoken, that adds the task at once (More options fills the add form for review instead). Speech uses the browser's own recognition where it works; in Brave and browsers without it, the recording is turned into text by Whisper on Workers AI
   - Label and priority suggestions while typing a new task's name, used only with one tap
   - Plan my day: an order for today's and overdue tasks with a short reason for each
 

@@ -684,6 +684,51 @@ html[lang="ar"] .welcome-text {
 .empty-art .art-badge { fill: var(--accent); stroke: var(--main-tint); stroke-width: 3; }
 .empty-art .art-tick  { fill: none; stroke: var(--on-accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 
+.empty-text {
+  color: var(--text);
+}
+
+/* Examples to add with one tap: chips whose plus turns on hover */
+.empty-examples {
+  margin-top: 18px;
+}
+
+.empty-examples-title {
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.empty-example-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.empty-example {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.empty-example svg {
+  width: 16px;
+  height: 16px;
+  color: var(--main-tint);
+  transition: transform 0.3s ease-out;
+}
+
+.empty-example:hover svg {
+  transform: rotate(90deg);
+}
+
+.empty-example:focus-visible {
+  outline-color: var(--focus);
+}
+
 @keyframes bob {
   30% { transform: translateY(-8px) rotate(-4deg); }
   60% { transform: translateY(2px) rotate(3deg); }
@@ -1239,6 +1284,20 @@ html[lang="ar"] .welcome-text {
   color: var(--text);
 }
 
+/* No date: the reminder fields wait, dashed and muted */
+.reminder-group.off select,
+.reminder-group.off input {
+  border-style: dashed;
+  color: var(--muted);
+  background-color: var(--canvas);
+  cursor: not-allowed;
+}
+
+.reminder-group.off .reminder-off,
+.reminder-group.off #reminder-passed {
+  display: none;
+}
+
 .reminder-phrase:empty {
   display: none;
 }
@@ -1687,6 +1746,10 @@ html[lang="ar"] .welcome-text {
   font-size: 13px;
   color: var(--muted);
   flex-shrink: 0;
+}
+
+.task-date:empty {
+  display: none;
 }
 
 /* Label pill: main-tinted, with the label's own icon */
@@ -2213,11 +2276,11 @@ html[lang="ar"] .welcome-text {
   white-space: nowrap;
 }
 
-/* ── AI features ──
-   The quick add bar and Plan my day show only with the setting on
-   (html.ai-on, set before the first paint); the mic only where the browser
-   can listen (html.speech). The rest of their styles are in ai.css, which
-   loads with ai.js. */
+/* ── Quick add and AI features ──
+   The quick add bar always shows. Plan my day and the bar's mic show only
+   with AI features on (html.ai-on, set before the first paint); the mic
+   only where the browser can listen (html.speech). The rest of their
+   styles are in ai.css, which loads with ai.js. */
 html:not(.ai-on) .ai-only,
 html:not(.speech) .ai-mic {
   display: none;
@@ -2234,7 +2297,7 @@ html:not(.speech) .ai-mic {
   fill: currentColor;
 }
 
-/* Quick add: a field like the search bar, its wand turns on focus */
+/* Quick add: a field like the search bar, its plus turns on focus */
 .ai-quick {
   display: flex;
   align-items: center;
@@ -2271,7 +2334,7 @@ html:not(.speech) .ai-mic {
 }
 
 .ai-quick:focus-within > svg {
-  transform: rotate(calc(-14deg * var(--dir))) scale(1.12);
+  transform: rotate(calc(90deg * var(--dir))) scale(1.12);
 }
 
 .ai-quick input {
@@ -2291,18 +2354,39 @@ html:not(.speech) .ai-mic {
   opacity: 1;
 }
 
-/* Very narrow phones: the wand goes so the example still fits */
-@media (max-width: 340px) {
+/* An empty field has no text to take its direction from (dir="auto"), so
+   the example follows the page and starts on its start side */
+.ai-quick input:placeholder-shown {
+  direction: inherit;
+}
+
+/* Phones: the arrow shows once there is something to add, so the example
+   fits while the bar is empty */
+@media (max-width: 480px) {
+  .ai-quick .ai-go:disabled {
+    display: none;
+  }
+}
+
+/* Phones: slightly smaller text so the example fits; on narrow ones the
+   plus goes too */
+@media (max-width: 480px) {
   .ai-quick {
     padding-inline-start: 12px;
   }
 
   .ai-quick > svg {
-    display: none;
+    margin-inline-end: 4px;
   }
 
   .ai-quick input {
     font-size: 14px;
+  }
+}
+
+@media (max-width: 380px) {
+  .ai-quick > svg {
+    display: none;
   }
 }
 
@@ -2317,6 +2401,72 @@ html:not(.speech) .ai-mic {
 
 .ai-mic:hover svg {
   transform: translateY(-2px) scale(1.1);
+}
+
+/* More options: a soft pill at the bar's end; its sliders shift on hover.
+   Phones show the icon only (its name stays as the title and label). */
+.quick-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  background-color: var(--main-soft);
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  color: var(--main-tint);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: background-color 0.2s ease-out, border-color 0.2s ease-out, transform 0.2s ease-out,
+              box-shadow 0.2s ease-out, outline-color 0.2s ease-out;
+}
+
+.quick-more svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.3s ease-out;
+}
+
+.quick-more:hover {
+  border-color: var(--main-tint);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.quick-more:hover svg {
+  transform: translateX(calc(2px * var(--dir))) rotate(90deg);
+}
+
+.quick-more:active {
+  transform: scale(0.96);
+  box-shadow: none;
+  transition-duration: 0.1s;
+}
+
+.quick-more:focus-visible {
+  outline-color: var(--focus);
+}
+
+@media (max-width: 480px) {
+  .quick-more {
+    padding: 0;
+  }
+
+  .quick-more-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 /* Plan my day: an outlined pill at the start of the list toolbar */
@@ -2817,6 +2967,39 @@ html:not(.speech) .ai-mic {
   color: var(--muted);
 }
 
+/* Info box (where tasks are kept). Not clickable: lifts a little, its
+   icon bobs. */
+.info-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--main-tint);
+  border-radius: var(--radius);
+  background-color: var(--main-soft);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.info-box svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--main-tint);
+}
+
+.info-box:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.info-box:hover svg {
+  animation: bob 0.9s ease-in-out;
+}
+
 .pref-row select {
   min-height: 44px;
   background-color: var(--surface);
@@ -3067,6 +3250,25 @@ kbd {
 
 .toast-action:active {
   transform: scale(0.94);
+}
+
+/* Two buttons (Undo and Edit): closer together, and on a narrow screen
+   they go under the message */
+.toast:has(#toast-action-2:not([hidden])) #toast-action {
+  margin-inline-end: -6px;
+}
+
+@media (max-width: 480px) {
+  .toast:has(#toast-action-2:not([hidden])) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 4px;
+  }
+
+  .toast:has(#toast-action-2:not([hidden])) #toast-message {
+    flex-basis: 100%;
+    padding-top: 4px;
+  }
 }
 
 /* ── Welcome card ──

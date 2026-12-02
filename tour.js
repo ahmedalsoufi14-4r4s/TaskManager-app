@@ -15,8 +15,8 @@
 // steps are in the tour only while AI features are on (ai.js), and always
 // in Help.
 const TOUR_STEPS = [
+  { id: 'quickadd', icon: 'circle-plus', target: () => document.getElementById('ai-quick') },
   { id: 'add', icon: 'plus', target: () => btnAdd },
-  { id: 'quickadd', icon: 'wand-sparkles', ai: true, target: () => document.getElementById('ai-quick') },
   { id: 'date', icon: 'calendar', modal: true, target: () => document.querySelectorAll('.deadline-field')[0] },
   { id: 'time', icon: 'clock', modal: true, target: () => document.querySelectorAll('.deadline-field')[1] },
   { id: 'preview', icon: 'calendar-clock', modal: true, target: () => [deadlineSummary, deadlineWarning] },
@@ -27,7 +27,7 @@ const TOUR_STEPS = [
   { id: 'select', icon: 'list-checks', list: true, selecting: true, target: () => selectBar },
   { id: 'complete', icon: 'square-check-big', list: true, target: () => tourCheckbox() },
   { id: 'overdue', icon: 'lock', list: true, target: () => tourRow('overdue') },
-  { id: 'groups', icon: 'layers', list: true, target: () => taskListEl.querySelector('.group-header') || emptyStateEl },
+  { id: 'groups', icon: 'layers', list: true, target: () => taskListEl.querySelector('.group-header') || emptyStateEl.querySelector('.empty-text') },
   { id: 'progress', icon: 'target', target: () => document.querySelector('.stats') },
   { id: 'filters', icon: 'funnel', filters: true, target: () => filterBar },
   { id: 'sort', icon: 'arrow-down-up', target: () => document.querySelector('.sort-control') },
@@ -50,7 +50,7 @@ const TOUR_STEPS = [
 
 // The first visit's basics: add, open, tick, and the menu for the rest
 const BASIC_STEPS = [
-  ...['add', 'open', 'complete'].map(id => TOUR_STEPS.find(step => step.id === id)),
+  ...['quickadd', 'open', 'complete'].map(id => TOUR_STEPS.find(step => step.id === id)),
   { id: 'menu', icon: 'menu', target: () => btnMenu },
 ];
 
@@ -71,7 +71,8 @@ function tourRow(kind) {
   const match = rows.find(row => kind === 'overdue'
     ? row.classList.contains('overdue')
     : !row.classList.contains('overdue') && !row.classList.contains('completed'));
-  return match || rows[0] || emptyStateEl;
+  // (the empty list's message, not the whole card with its examples)
+  return match || rows[0] || emptyStateEl.querySelector('.empty-text');
 }
 
 // The ... button of a card, else the card or the empty list message
@@ -442,7 +443,8 @@ function tourReveal() {
   // The card's full height, not the room it was squeezed into last step
   tourBody.style.maxHeight = '';
   const need = tourCard.offsetHeight + TOUR_GAP + TOUR_EDGE;
-  const shown = box && box.top >= area.top && box.bottom <= area.bottom;
+  // With room for the highlight's padding, so an element at the edge scrolls in
+  const shown = box && box.top >= area.top + TOUR_PAD && box.bottom <= area.bottom - TOUR_PAD;
   const room = box && (window.innerHeight - box.bottom >= need || box.top >= need);
   if (!shown || !room) els[0].scrollIntoView({ block: 'start' });
 }
@@ -604,7 +606,7 @@ function endTour(finished) {
 
 // The tour's explanations as topics (the shortcuts get their own list)
 const HELP_TOPICS = TOUR_STEPS.filter(step => step.id !== 'shortcuts' && step.id !== 'help');
-const HELP_TIPS = ['open', 'longpress', 'locked', 'new', 'undo', 'label', 'sync', 'backup'];
+const HELP_TIPS = ['quick', 'open', 'longpress', 'locked', 'nodate', 'new', 'undo', 'label', 'sync', 'backup'];
 // Keys (written as is, or a name from i18n.js) and what they do
 const HELP_KEYS = [
   [['N'], 'shortcut.new'],

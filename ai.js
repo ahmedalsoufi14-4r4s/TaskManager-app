@@ -1,13 +1,14 @@
 // ─── AI FEATURES ─────────────────────────────────────
-// Quick add in plain words, label and priority suggestions while a new
-// task's name is typed, and Plan my day. Each sends text to the app's
-// Worker (worker/ in the repo), which asks Claude and checks the answer.
-// app.js adds this file and ai.css only once AI features are turned on in
-// the menu (loadAi), and every text is in i18n.js. Nothing here saves or
-// changes a task: answers only fill the form or show a plan. Uses tasks,
-// openModal, setDeadline, defaultDeadline, quickDate, the modal fields,
-// the date helpers, showToast, playLeave, endLeave, restoreFocus and
-// trapTab from app.js.
+// Quick add read in plain words (and by voice), label and priority
+// suggestions while a new task's name is typed, and Plan my day. Each
+// sends text to the app's Worker (worker/ in the repo), which asks Claude
+// and checks the answer. app.js adds this file and ai.css only once AI
+// features are turned on in the menu (loadAi), and every text is in
+// i18n.js. Nothing here saves or changes a task: quick add answers go to
+// app.js's quick add, which adds the task, or fill the form. Uses tasks,
+// openModal, setDeadline, defaultDeadline, quickDate, quickAdd, the modal
+// fields, the date helpers, showToast, playLeave, endLeave, restoreFocus
+// and trapTab from app.js.
 
 const AI_URL = 'https://task-manager-ai.ahmedalsoufi14.workers.dev';
 // Most tasks sent to Plan my day (the Worker allows 25)
@@ -58,9 +59,12 @@ function flashFields(fields) {
 }
 
 // ── Quick add ──
-// Enter (or the arrow) sends the words with the time now and the time
-// zone; the answer fills the add form for the user to check and save.
-// Offline or on any failure the words become the name.
+// The bar and its Enter key are app.js's. With AI features on, Enter (or
+// the arrow, or the end of speech) sends the words with the time now and
+// the time zone, and the answer becomes the task (aiQuickRead). More
+// options sends them too, and the answer fills the add form for the user
+// to check and save (aiFillForm); offline or on any failure the words
+// become the name there.
 
 const aiQuickInput  = document.getElementById('ai-quick-input');
 const aiQuickBar    = document.getElementById('ai-quick');
@@ -81,15 +85,40 @@ modalOverlay.querySelector('.modal-body').prepend(aiNote);
 
 const NOTE_KEYS = { offline: 'ai.noteOffline', rate_limited: 'ai.noteBusy', daily_limit: 'ai.noteDaily', failed: 'ai.noteFailed' };
 
-async function quickAdd() {
-  const text = aiQuickInput.value.trim();
+function parseRequest(text) {
+  return aiRequest('/parse', {
+    text: clip(text, 300), now: toDatetimeValue(new Date()), tz: timeZone(), lang: currentLang,
+  }, 12000);
+}
+
+// The task's fields for app.js's quick add, or null when there is no
+// answer (app.js then reads the words itself)
+async function aiQuickRead(text) {
+  stopListening();
+  quickBusy = true;
+  renderQuick();
+  const result = await parseRequest(text);
+  quickBusy = false;
+  renderQuick();
+  const answer = result.data;
+  if (!answer || !answer.name) return null;
+  return {
+    name: answer.name, date: answer.date || null, time: answer.time || null,
+    label: answerLabel(answer) || undefined, priority: answer.priority || undefined, reminder: answer.reminder,
+  };
+}
+
+// Reading or transcribing: app.js's quick add waits
+function aiQuickBusy() {
+  return quickBusy || transcribing;
+}
+
+async function aiFillForm(text) {
   if (!text || quickBusy || !aiOn()) return;
   stopListening();
   quickBusy = true;
   renderQuick();
-  const result = await aiRequest('/parse', {
-    text: clip(text, 300), now: toDatetimeValue(new Date()), tz: timeZone(), lang: currentLang,
-  }, 12000);
+  const result = await parseRequest(text);
   quickBusy = false;
 
   // Another dialog came up meanwhile: the words stay in the bar
@@ -187,19 +216,14 @@ function renderQuick() {
   aiMic.setAttribute('aria-pressed', String(listening));
   aiMic.disabled = transcribing;
   aiQuickInput.dataset.i18nPlaceholder = transcribing ? 'ai.transcribing' : recorder ? 'ai.recordingHint'
-    : listening ? 'ai.listening' : 'ai.quickPlaceholder';
+    : listening ? 'ai.listening' : 'quickAdd.placeholder';
   aiQuickInput.placeholder = t(aiQuickInput.dataset.i18nPlaceholder);
   aiRec.hidden = !recorder;
   renderRecordTime();
 }
 
+// Enter and the arrow are handled in app.js
 aiQuickInput.addEventListener('input', renderQuick);
-aiQuickInput.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || e.isComposing || e.repeat) return;
-  e.preventDefault();
-  quickAdd();
-});
-aiGo.addEventListener('click', quickAdd);
 
 // ── Voice ──
 // The browser's own speech recognition where it works (Chrome, Edge,

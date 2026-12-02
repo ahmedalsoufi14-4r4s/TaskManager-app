@@ -8,14 +8,30 @@
     <meta name="theme-color" content="#2e1f6b" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#3a2a85" media="(prefers-color-scheme: dark)" />
     <title>Task Manager</title>
+    <!-- Link preview (WhatsApp, social apps): full URLs, 1200x630 image -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Task Manager" />
+    <meta property="og:title" content="Task Manager" />
+    <meta property="og:description" content="Add tasks in plain words, get reminders and keep track of your day. Works offline, in English and Arabic." />
+    <meta property="og:url" content="https://ahmedalsoufi14-4r4s.github.io/TaskManager-app/" />
+    <meta property="og:image" content="https://ahmedalsoufi14-4r4s.github.io/TaskManager-app/icons/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Task Manager: a task list with a purple header band and a yellow progress bar" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Task Manager" />
+    <meta name="twitter:description" content="Add tasks in plain words, get reminders and keep track of your day. Works offline, in English and Arabic." />
+    <meta name="twitter:image" content="https://ahmedalsoufi14-4r4s.github.io/TaskManager-app/icons/og-image.png" />
+    <meta name="twitter:image:alt" content="Task Manager: a task list with a purple header band and a yellow progress bar" />
     <!-- Theme before the first paint, so dark mode never flashes light -->
     <script>
       try { var savedTheme = localStorage.getItem('theme'); } catch (e) {}
       document.documentElement.dataset.theme = savedTheme === 'light' || savedTheme === 'dark'
         ? savedTheme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      // AI features' quick add bar and plan button show from the first
-      // paint, so they never push the list down; the mic only where the
-      // browser can listen or record (ai.js)
+      // AI features' plan button and mic show from the first paint, so
+      // they never push the list down; the mic only where the browser can
+      // listen or record (ai.js)
       try { if (localStorage.getItem('ai') === 'on') document.documentElement.classList.add('ai-on'); } catch (e) {}
       if (window.SpeechRecognition || window.webkitSpeechRecognition || (window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) document.documentElement.classList.add('speech');
     </script>
@@ -95,18 +111,24 @@
     <!-- MAIN -->
     <main class="main">
 
-      <!-- QUICK ADD (AI features, ai.js): a task in plain words fills the add form -->
-      <div class="ai-quick ai-only" id="ai-quick">
-        <i data-lucide="wand-sparkles"></i>
-        <input type="text" id="ai-quick-input" dir="auto" maxlength="300" autocomplete="off" enterkeyhint="go"
-          data-i18n-placeholder="ai.quickPlaceholder" data-i18n-aria-label="ai.quickLabel" />
+      <!-- QUICK ADD: Enter adds the task at once (app.js reads today,
+           tomorrow and times; with AI features ai.js reads the rest) -->
+      <div class="ai-quick" id="ai-quick">
+        <i data-lucide="circle-plus"></i>
+        <input type="text" id="ai-quick-input" dir="auto" maxlength="300" autocomplete="off" enterkeyhint="done"
+          data-i18n-placeholder="quickAdd.placeholder" data-i18n-aria-label="quickAdd.label" />
         <span class="ai-rec" id="ai-rec" dir="ltr" aria-hidden="true" hidden><span class="ai-rec-dot"></span><span>0:00</span></span>
-        <button type="button" class="icon-btn ai-mic" id="btn-ai-mic" aria-pressed="false" data-i18n-title="ai.mic" data-i18n-aria-label="ai.mic">
+        <button type="button" class="icon-btn ai-mic ai-only" id="btn-ai-mic" aria-pressed="false" data-i18n-title="ai.mic" data-i18n-aria-label="ai.mic">
           <i data-lucide="mic"></i>
           <i data-lucide="square"></i>
         </button>
-        <button type="button" class="icon-btn ai-go" id="btn-ai-go" disabled data-i18n-title="ai.quickGo" data-i18n-aria-label="ai.quickGo">
+        <button type="button" class="icon-btn ai-go" id="btn-ai-go" disabled data-i18n-title="quickAdd.go" data-i18n-aria-label="quickAdd.go">
           <i data-lucide="arrow-right"></i>
+        </button>
+        <!-- More options: the full form, with what was typed so far -->
+        <button type="button" class="quick-more" id="btn-quick-more" aria-haspopup="dialog" data-i18n-title="quickAdd.moreTitle">
+          <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
+          <span class="quick-more-text" data-i18n="quickAdd.more"></span>
         </button>
         <span class="sr-only" id="ai-quick-status" role="status"></span>
       </div>
@@ -215,7 +237,12 @@
           <circle class="art-badge" cx="86" cy="88" r="17" />
           <path class="art-tick" d="M78 88l6 6 10-11" />
         </svg>
-        <p></p>
+        <p class="empty-text"></p>
+        <!-- No tasks at all: examples to add with one tap (app.js) -->
+        <div class="empty-examples" id="empty-examples" hidden>
+          <p class="empty-examples-title" id="empty-examples-title" data-i18n="empty.examples"></p>
+          <div class="empty-example-list" role="group" aria-labelledby="empty-examples-title"></div>
+        </div>
       </div>
 
     </main>
@@ -240,7 +267,7 @@
 
           <!-- DEADLINE: DD/MM/YYYY date with calendar, 12-hour time with AM/PM, quick picks -->
           <fieldset class="form-group deadline">
-            <legend data-i18n="field.deadline"></legend>
+            <legend data-i18n="field.deadlineOptional"></legend>
 
             <div class="deadline-fields">
               <div class="deadline-field">
@@ -277,6 +304,8 @@
                   <button type="button" class="chip" data-quick-date="today" data-i18n="quick.today"></button>
                   <button type="button" class="chip" data-quick-date="tomorrow" data-i18n="quick.tomorrow"></button>
                   <button type="button" class="chip" data-quick-date="next-week" data-i18n="quick.nextWeek"></button>
+                  <!-- Clears the date and time: a task with no deadline -->
+                  <button type="button" class="chip chip-nodate" data-quick-date="none" data-i18n="quick.noDate"></button>
                 </div>
               </div>
 
@@ -475,10 +504,26 @@
         <!-- EXPORT -->
         <section class="aside-section">
           <h3 class="aside-section-title" data-i18n="menu.exportBackup"></h3>
+          <!-- Where tasks live: only this browser -->
+          <p class="info-box storage-note" id="storage-note">
+            <i data-lucide="hard-drive" aria-hidden="true"></i>
+            <span data-i18n="menu.storageNote"></span>
+          </p>
           <button class="btn-secondary full-width" id="btn-export" data-i18n="menu.exportReport"></button>
           <button class="btn-secondary full-width" id="btn-backup" data-i18n="menu.backup"></button>
           <button class="btn-main full-width" id="btn-restore" data-i18n="menu.restore"></button>
           <input type="file" id="restore-file-input" accept=".json" style="display:none" />
+          <!-- A gentle toast once a week while there are tasks to back up -->
+          <div class="pref-row">
+            <div class="pref-text">
+              <label class="pref-label" for="pref-backup-reminder" data-i18n="menu.backupReminder"></label>
+              <span class="pref-hint" id="backup-reminder-hint" data-i18n="menu.backupReminderHint"></span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="pref-backup-reminder" aria-describedby="backup-reminder-hint" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
         </section>
 
         <!-- SHORTCUTS -->
@@ -566,6 +611,18 @@
           </label>
         </div>
 
+        <!-- One tap turns AI features on (or off again), with what it sends -->
+        <div class="pref-row welcome-samples welcome-ai">
+          <div class="pref-text">
+            <label class="pref-label" for="welcome-ai" data-i18n="welcome.ai"></label>
+            <span class="pref-hint" id="welcome-ai-hint" data-i18n="menu.aiHint"></span>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="welcome-ai" aria-describedby="welcome-ai-hint" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
         <div class="modal-footer">
           <button class="btn-secondary" id="btn-welcome-skip" data-i18n="welcome.skip"></button>
           <button class="btn-main" id="btn-welcome-start" data-i18n="welcome.basics"></button>
@@ -577,6 +634,7 @@
     <div class="toast" id="toast" role="status" aria-live="polite">
       <span id="toast-message"></span>
       <button class="toast-action" id="toast-action" hidden></button>
+      <button class="toast-action" id="toast-action-2" hidden></button>
     </div>
 
     <script src="i18n.js"></script>
