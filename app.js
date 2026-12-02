@@ -74,6 +74,8 @@ const taskListEl = document.getElementById('task-list');
 const emptyStateEl = document.getElementById('empty-state');
 
 let selectedIds = new Set();
+// Select mode: a tap on a card selects it instead of opening it
+let selecting = false;
 let currentSort = localStorage.getItem('sort') || 'deadline';
 
 // Order the groups appear in the list (titles come from i18n.js)
@@ -178,6 +180,8 @@ function renderTasks(filtered = tasks, related = []) {
   poppedId = null;
   lastCounts = counts;
   lastRelated = new Set(related.map(task => task.id));
+  taskListEl.classList.toggle('selecting', selecting);
+  followTaskMenu();
 }
 
 // One header per group, only for groups that have tasks. The icon comes
@@ -241,7 +245,7 @@ function renderTaskRow(task, related = false) {
   row.innerHTML = `
     <div class="task-info">
       ${relatedHint}
-      <span class="task-name" dir="auto">${escapeHTML(task.name)}</span>
+      <button type="button" class="task-name" dir="auto"${selecting ? ` aria-pressed="${selectedIds.has(task.id)}"` : ' aria-haspopup="dialog"'}>${escapeHTML(task.name)}</button>
       ${sampleTag}
       <span class="task-date" title="${formatFullDate(task.datetime)}">${formatDate(task.datetime)}</span>
       <span class="task-relative${overdue ? ' task-overdue' : ''}" title="${formatFullDate(task.datetime)}">${formatRelative(task)}</span>
@@ -254,6 +258,10 @@ function renderTaskRow(task, related = false) {
     </div>
     <input type="checkbox" class="task-checkbox${task.id === poppedId ? ' pop' : ''}" aria-label="${escapeHTML(t('task.markDone', { name: task.name }))}"
       ${task.completed ? 'checked' : ''} ${locked ? `disabled title="${t('task.locked')}"` : ''} />
+    <button type="button" class="task-more" aria-haspopup="menu" aria-expanded="false"
+      title="${escapeHTML(t('task.more'))}" aria-label="${escapeHTML(t('task.moreFor', { name: task.name }))}">
+      <i data-lucide="ellipsis" aria-hidden="true"></i>
+    </button>
   `;
 
   return row;
@@ -407,8 +415,11 @@ let modalOpener = null;
 // Puts focus back on an element, or on the fallback if that element is
 // gone, hidden or disabled
 function restoreFocus(el, fallback) {
+  // A card that was redrawn: the same control on its new copy
+  const row = el && !el.isConnected && el.closest?.('.task-row');
+  if (row) el = rowFor(row.dataset.id)?.querySelector(`.${el.classList[0]}`);
   const usable = el && el !== document.body && el.isConnected
-    && !el.disabled && el.offsetParent !== null;
+    && !el.disabled && el.getClientRects().length > 0;
   (usable ? el : fallback).focus();
 }
 
@@ -978,6 +989,7 @@ function openModal(task = null) {
   }
   // AI features: label and priority suggestions for new tasks
   window.aiModalOpened?.(task);
+  renderModalActions();
 
   modalOverlay.classList.remove('leaving');
   modalOverlay.classList.add('active');
@@ -1063,27 +1075,32 @@ modalOverlay.addEventListener('click', (e) => {
 });
 modalOverlay.addEventListener('animationend', endLeave);
 
-document.getElementById('btn-save').addEventListener('click', () => {
+document.getElementById('btn-save').addEventListener('click', () => saveTask());
+
+// Checks and saves the form. completed (true or false) also sets the
+// task's done state, for the form's Complete button. Returns false when a
+// field needs fixing.
+function saveTask(completed) {
   const name = inputName.value.trim();
   const dateResult = parseDateText(inputDate.value);
   const timeResult = parseTime(inputTime.value);
 
   if (!name) {
     showFieldError(inputName);
-    return;
+    return false;
   }
   clearFieldError(inputName);
 
   if (!dateResult || dateResult.error) {
     showFieldError(inputDate, dateResult ? dateResult.error : () => t('deadline.pickDate'));
-    return;
+    return false;
   }
 
   if (!timeResult) {
     showFieldError(inputTime, inputTime.value.trim()
       ? () => t('error.timeFormat', { example: formatClock(14, 30) })
       : () => t('error.time'));
-    return;
+    return false;
   }
   clearDeadlineErrors();
   inputDate.value = toDateText(dateResult.date);
@@ -1098,7 +1115,7 @@ document.getElementById('btn-save').addEventListener('click', () => {
   if (reminder.error) {
     reminderError.hidden = false;
     showFieldError(inputReminderAmount);
-    return;
+    return false;
   }
 
   const label = inputLabel.value === 'other'
@@ -1124,7 +1141,9 @@ document.getElementById('btn-save').addEventListener('click', () => {
   const passed = changed && reminder.value !== null && due > Date.now() && due - reminder.value * 60000 <= Date.now();
 
   if (editingId) {
-    taskData.completed = existing ? existing.completed : false;
+    const was = existing ? existing.completed : false;
+    taskData.completed = completed ?? was;
+    if (taskData.completed && !was) poppedId = taskData.id;
     tasks = tasks.map(t => t.id === editingId ? taskData : t);
   } else {
     tasks.push(taskData);
@@ -1134,29 +1153,128 @@ document.getElementById('btn-save').addEventListener('click', () => {
   applyFilterAndSearch();
   closeModal();
   checkNotifications();
-  if (passed && notificationState() === 'on') showToast(() => t('toast.reminderPassed'));
-});
+  if (completed === true) showCompletedToast([taskData.id]);
+  else if (passed && notificationState() === 'on') showToast(() => t('toast.reminderPassed'));
+  return true;
+}
 
-// Clicking anywhere on a task row (except the checkbox) selects it for
-// edit/delete. Selected rows get a highlighted border via the
-// 'selected' class in CSS.
-taskListEl.addEventListener('click', (e) => {
-  if (e.target.classList.contains('task-checkbox')) return;
-  const row = e.target.closest('.task-row');
-  if (!row) return;
+// ─── TASK CARDS ──────────────────────────────────────
+
+// Tapping a card opens it in the edit form. In Select mode a tap selects
+// it instead (a halo, via the 'selected' class), and a long press on a
+// card starts Select mode with that card selected. The ... button opens
+// the card menu.
+const btnSelect         = document.getElementById('btn-select');
+const selectBar         = document.getElementById('select-bar');
+const selectCount       = document.getElementById('select-count');
+const btnSelectComplete = document.getElementById('btn-select-complete');
+const btnSelectDelete   = document.getElementById('btn-select-delete');
+const LONG_PRESS_MS = 450;
+let longPressTimer = null;
+let longPressed = false;
+let pressStart = null;
+
+function rowFor(id) {
+  return taskListEl.querySelector(`.task-row[data-id="${CSS.escape(id)}"]`);
+}
+
+// The card's name button takes focus first, so closing the form returns there
+function openTask(id) {
+  const task = tasks.find(t => t.id === id);
+  if (!task) return;
+  rowFor(id)?.querySelector('.task-name').focus({ preventScroll: true });
+  openModal(task);
+}
+
+// Only open tasks whose deadline is still ahead can be ticked
+function canComplete(task) {
+  return !task.completed && !isLocked(task);
+}
+
+function toggleSelected(row) {
   const id = row.dataset.id;
-
-  if (selectedIds.has(id)) {
-    selectedIds.delete(id);
-  } else {
-    selectedIds.add(id);
-  }
+  if (selectedIds.has(id)) selectedIds.delete(id);
+  else selectedIds.add(id);
   // Only the row's look changes, so the list is not redrawn
   row.classList.toggle('selected', selectedIds.has(id));
+  row.querySelector('.task-name').setAttribute('aria-pressed', selectedIds.has(id));
   updateActionButtons();
+}
+
+// Select mode changes the cards in place, so a long press never loses
+// the card under the finger
+function setSelectMode(on) {
+  if (selecting === on) return;
+  selecting = on;
+  if (!on) selectedIds.clear();
+  closeTaskMenu(false);
+  taskListEl.classList.toggle('selecting', on);
+  taskListEl.querySelectorAll('.task-row').forEach(row => {
+    const name = row.querySelector('.task-name');
+    row.classList.toggle('selected', selectedIds.has(row.dataset.id));
+    if (on) {
+      name.removeAttribute('aria-haspopup');
+      name.setAttribute('aria-pressed', selectedIds.has(row.dataset.id));
+    } else {
+      name.removeAttribute('aria-pressed');
+      name.setAttribute('aria-haspopup', 'dialog');
+    }
+  });
+  updateActionButtons();
+}
+
+taskListEl.addEventListener('click', (e) => {
+  const row = e.target.closest('.task-row');
+  if (!row) return;
+  // The click that ends a long press only starts Select mode
+  if (longPressed) {
+    longPressed = false;
+    e.preventDefault();
+    return;
+  }
+  if (selecting) {
+    // In Select mode the whole card selects, the checkbox too
+    e.preventDefault();
+    toggleSelected(row);
+    return;
+  }
+  const more = e.target.closest('.task-more');
+  if (more) openTaskMenu(more);
+  else if (!e.target.classList.contains('task-checkbox')) openTask(row.dataset.id);
 });
 
-// The checkbox only toggles "completed"; clicking the row selects it.
+taskListEl.addEventListener('pointerdown', (e) => {
+  longPressed = false;
+  const row = e.target.closest('.task-row');
+  if (!row || e.button !== 0 || e.target.closest('.task-more')) return;
+  pressStart = { x: e.clientX, y: e.clientY };
+  clearTimeout(longPressTimer);
+  longPressTimer = setTimeout(() => {
+    longPressTimer = null;
+    longPressed = true;
+    setSelectMode(true);
+    if (!selectedIds.has(row.dataset.id)) toggleSelected(row);
+    navigator.vibrate?.(12);
+  }, LONG_PRESS_MS);
+});
+
+function cancelLongPress() {
+  clearTimeout(longPressTimer);
+  longPressTimer = null;
+}
+
+// On the whole page, so dragging off the list and letting go still cancels
+document.addEventListener('pointermove', (e) => {
+  if (longPressTimer && Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) cancelLongPress();
+});
+document.addEventListener('pointerup', cancelLongPress);
+document.addEventListener('pointercancel', cancelLongPress);
+// No browser menu on a long-pressed card
+taskListEl.addEventListener('contextmenu', (e) => {
+  if ((longPressTimer || longPressed) && e.target.closest('.task-row')) e.preventDefault();
+});
+
+// The checkbox only toggles "completed"; ticking it can be undone
 taskListEl.addEventListener('change', (e) => {
   if (!e.target.classList.contains('task-checkbox')) return;
   const id = e.target.closest('.task-row').dataset.id;
@@ -1165,45 +1283,78 @@ taskListEl.addEventListener('change', (e) => {
   tasks = tasks.map(t => t.id === id ? { ...t, completed: isChecked } : t);
   saveTasks();
   applyFilterAndSearch();
+  if (isChecked) showCompletedToast([id]);
+  // The redrawn card's box keeps keyboard focus
+  rowFor(id)?.querySelector('.task-checkbox').focus({ preventScroll: true });
 });
 
-const btnEdit   = document.getElementById('btn-edit');
-const btnDelete = document.getElementById('btn-delete');
-
-// Edit needs exactly one selected task, Delete at least one. The
-// tooltip says why a button is disabled.
+// The Select button and the bar at the bottom in Select mode. Complete is
+// only offered when a selected task can still be ticked.
 function updateActionButtons() {
   const count = selectedIds.size;
-
-  btnEdit.disabled = count !== 1;
-  btnEdit.title = t(count === 1 ? 'header.edit'
-    : count === 0 ? 'header.edit.none'
-    : 'header.edit.many');
-
-  btnDelete.disabled = count === 0;
-  btnDelete.title = count === 0 ? t('header.delete.none') : t('header.delete', { count });
-
-  btnEdit.setAttribute('aria-label', btnEdit.title);
-  btnDelete.setAttribute('aria-label', btnDelete.title);
+  btnSelect.hidden = tasks.length === 0 && !selecting;
+  btnSelect.setAttribute('aria-pressed', selecting);
+  document.documentElement.classList.toggle('selecting', selecting);
+  selectBar.classList.toggle('active', selecting);
+  selectBar.inert = !selecting;
+  selectCount.textContent = count ? t('select.count', { count }) : t('select.none');
+  btnSelectComplete.disabled = !tasks.some(task => selectedIds.has(task.id) && canComplete(task));
+  btnSelectDelete.disabled = count === 0;
 }
 
-btnEdit.addEventListener('click', () => {
-  if (selectedIds.size !== 1) return;
-  const id = [...selectedIds][0];
-  const task = tasks.find(t => t.id === id);
-  if (task) openModal(task);
+btnSelect.addEventListener('click', () => setSelectMode(!selecting));
+document.getElementById('btn-select-cancel').addEventListener('click', () => {
+  setSelectMode(false);
+  btnSelect.focus();
 });
 
-btnDelete.addEventListener('click', () => {
-  if (selectedIds.size === 0) return;
+btnSelectComplete.addEventListener('click', () => {
+  const ids = tasks.filter(task => selectedIds.has(task.id) && canComplete(task)).map(task => task.id);
+  if (!ids.length) return;
+  setSelectMode(false);
+  completeTasks(ids);
+  btnSelect.focus();
+});
+
+btnSelectDelete.addEventListener('click', () => {
+  const ids = [...selectedIds];
+  if (!ids.length) return;
+  setSelectMode(false);
+  deleteTasks(ids);
+  btnSelect.focus();
+});
+
+// Ticks tasks, with Undo in the toast
+function completeTasks(ids) {
+  const set = new Set(ids);
+  tasks = tasks.map(t => set.has(t.id) ? { ...t, completed: true } : t);
+  if (ids.length === 1) poppedId = ids[0];
+  saveTasks();
+  applyFilterAndSearch();
+  showCompletedToast(ids);
+}
+
+function showCompletedToast(ids) {
+  const count = ids.length;
+  showToast(() => t('toast.completed', { count }), 'toast.undo', () => {
+    const set = new Set(ids);
+    tasks = tasks.map(t => set.has(t.id) ? { ...t, completed: false } : t);
+    saveTasks();
+    applyFilterAndSearch();
+  });
+}
+
+function deleteTasks(ids) {
+  const set = new Set(ids);
   // Keep each task's index so undo can put it back in place
   const removed = tasks
     .map((task, index) => ({ task, index }))
-    .filter(({ task }) => selectedIds.has(task.id));
+    .filter(({ task }) => set.has(task.id));
+  if (!removed.length) return;
   const before = listPositions();
-  fadeOutRows(selectedIds);
-  tasks = tasks.filter(t => !selectedIds.has(t.id));
-  selectedIds.clear();
+  fadeOutRows(set);
+  tasks = tasks.filter(t => !set.has(t.id));
+  set.forEach(id => selectedIds.delete(id));
   saveTasks();
   applyFilterAndSearch();
   slideIntoPlace(before);
@@ -1217,6 +1368,155 @@ btnDelete.addEventListener('click', () => {
     updateOverdueTasks();
     applyFilterAndSearch();
   });
+}
+
+// A copy right after the original, not done yet, with Edit in the toast
+function duplicateTask(id) {
+  const index = tasks.findIndex(t => t.id === id);
+  if (index < 0) return;
+  const copy = { ...tasks[index], id: generateId(), completed: false };
+  tasks.splice(index + 1, 0, copy);
+  saveTasks();
+  applyFilterAndSearch();
+  showToast(() => t('toast.duplicated'), 'task.edit', () => openTask(copy.id));
+}
+
+// ── Card menu ──
+const taskMenu = document.getElementById('task-menu');
+const menuItems = [...taskMenu.querySelectorAll('.task-menu-item')];
+let menuTaskId = null;
+let menuButton = null;
+
+function openTaskMenu(button) {
+  const id = button.closest('.task-row').dataset.id;
+  const task = tasks.find(t => t.id === id);
+  // A second tap on the same ... closes it
+  if (!task || menuTaskId === id) {
+    closeTaskMenu();
+    return;
+  }
+  closeTaskMenu(false);
+  menuTaskId = id;
+  menuButton = button;
+  renderTaskMenu();
+  taskMenu.hidden = false;
+  placeTaskMenu();
+  button.setAttribute('aria-expanded', 'true');
+  menuItems.find(item => !item.disabled).focus({ preventScroll: true });
+}
+
+// Complete says Not done for a done task, and waits for an open deadline
+function renderTaskMenu() {
+  const task = tasks.find(t => t.id === menuTaskId);
+  if (!task) return;
+  const complete = taskMenu.querySelector('[data-action="complete"]');
+  complete.querySelector('span').textContent = t(task.completed ? 'task.notDone' : 'task.complete');
+  complete.disabled = isLocked(task);
+  complete.title = isLocked(task) ? t('task.locked') : '';
+}
+
+// Under the ... button, or above it near the bottom of the screen, lined
+// up with its end side
+function placeTaskMenu() {
+  const main = mainEl.getBoundingClientRect();
+  const box = menuButton.getBoundingClientRect();
+  const height = taskMenu.offsetHeight;
+  const below = box.bottom + 4 + height <= window.innerHeight - 8 || box.top - 4 - height < 8;
+  const rtl = document.documentElement.dir === 'rtl';
+  taskMenu.style.top = `${(below ? box.bottom + 4 : box.top - 4 - height) - main.top}px`;
+  taskMenu.style.insetInlineEnd = `${rtl ? box.left - main.left : main.right - box.right}px`;
+  taskMenu.dataset.side = below ? 'below' : 'above';
+}
+
+function closeTaskMenu(returnFocus = true) {
+  if (!menuTaskId) return;
+  taskMenu.hidden = true;
+  menuButton.setAttribute('aria-expanded', 'false');
+  if (returnFocus && menuButton.isConnected) menuButton.focus({ preventScroll: true });
+  menuTaskId = null;
+  menuButton = null;
+}
+
+// After the list is redrawn the open menu stays with its card
+function followTaskMenu() {
+  if (!menuTaskId) return;
+  const row = rowFor(menuTaskId);
+  if (!row || selecting) {
+    closeTaskMenu(false);
+    return;
+  }
+  menuButton = row.querySelector('.task-more');
+  menuButton.setAttribute('aria-expanded', 'true');
+  renderTaskMenu();
+  placeTaskMenu();
+}
+
+taskMenu.addEventListener('click', (e) => {
+  const item = e.target.closest('.task-menu-item');
+  if (!item || item.disabled) return;
+  const id = menuTaskId;
+  const task = tasks.find(t => t.id === id);
+  closeTaskMenu();
+  if (!task) return;
+  const action = item.dataset.action;
+  if (action === 'edit') openModal(task);
+  else if (action === 'duplicate') duplicateTask(id);
+  else if (action === 'delete') deleteTasks([id]);
+  else if (task.completed) {
+    tasks = tasks.map(t => t.id === id ? { ...t, completed: false } : t);
+    saveTasks();
+    applyFilterAndSearch();
+  } else {
+    completeTasks([id]);
+  }
+  // The redrawn card's ... button keeps focus
+  if (action === 'complete' || action === 'duplicate') rowFor(id)?.querySelector('.task-more').focus({ preventScroll: true });
+});
+
+// Arrow keys, Home and End move through the items; Esc closes, Tab leaves
+taskMenu.addEventListener('keydown', (e) => {
+  const items = menuItems.filter(item => !item.disabled);
+  const index = items.indexOf(document.activeElement);
+  const moves = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 };
+  if (e.key in moves) {
+    e.preventDefault();
+    items[(moves[e.key] + items.length) % items.length].focus();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    closeTaskMenu();
+  } else if (e.key === 'Tab') {
+    closeTaskMenu(false);
+  }
+});
+
+// A tap anywhere else closes it
+document.addEventListener('pointerdown', (e) => {
+  if (menuTaskId && !taskMenu.contains(e.target) && !e.target.closest('.task-more')) closeTaskMenu(false);
+});
+window.addEventListener('resize', () => closeTaskMenu(false));
+
+// Form: Complete (or Not done) and Delete for the task being edited
+const modalTaskActions = document.getElementById('modal-task-actions');
+const btnModalComplete = document.getElementById('btn-modal-complete');
+const btnModalDelete   = document.getElementById('btn-modal-delete');
+
+function renderModalActions() {
+  const task = editingId && tasks.find(t => t.id === editingId);
+  modalTaskActions.hidden = !task;
+  if (!task) return;
+  btnModalComplete.querySelector('span').textContent = t(editingCompleted ? 'task.notDone' : 'task.complete');
+  btnModalComplete.disabled = isLocked(task);
+  btnModalComplete.title = isLocked(task) ? t('task.locked') : '';
+}
+
+// Saves what was typed too, so nothing is lost
+btnModalComplete.addEventListener('click', () => saveTask(!editingCompleted));
+
+btnModalDelete.addEventListener('click', () => {
+  const id = editingId;
+  closeModal();
+  deleteTasks([id]);
 });
 
 // Deleted rows fade and shrink while the rest slide up into place. The
@@ -1285,12 +1585,6 @@ function slideIntoPlace(before) {
   });
 }
 
-document.getElementById('btn-reload').addEventListener('click', () => {
-  loadTasks();
-  window.smartTasksChanged?.();
-  updateOverdueTasks();
-  applyFilterAndSearch();
-});
 
 // ─── SEARCH ──────────────────────────────────────────
 
@@ -1755,7 +2049,7 @@ document.getElementById('restore-file-input').addEventListener('change', (e) => 
         seenIds.add(id);
         return { ...t, id, completed: t.completed ?? false };
       });
-      selectedIds.clear();
+      setSelectMode(false);
       saveTasks();
       updateOverdueTasks();
       applyFilterAndSearch();
@@ -1858,17 +2152,29 @@ prefLang.addEventListener('change', () => setLanguage(prefLang.value));
 window.addEventListener('storage', (e) => {
   if (e.key === 'lang' && e.newValue && e.newValue !== currentLang) setLanguage(e.newValue, false);
   if (e.key === 'ai') setAi(e.newValue === 'on', false);
+  // Tasks changed in another tab show here at once (no Reload button)
+  if (e.key === 'tasks') {
+    // The tour's sample tasks stay
+    const samples = tasks.filter(task => task.sample);
+    loadTasks();
+    tasks.push(...samples);
+    window.smartTasksChanged?.();
+    updateOverdueTasks();
+    applyFilterAndSearch();
+  }
 });
 
 // ─── GUIDE ───────────────────────────────────────────
 
-// A first visit gets the welcome card, people who already have tasks a
-// one-time offer in a toast. The tour and the Help panel are in tour.js
+// A first visit gets the welcome card and the four-step basics tour, people
+// who already have tasks a one-time offer of the basics in a toast. The tour and the Help panel are in tour.js
 // and tour.css, added the first time either is opened. localStorage 'tour'
 // remembers that the tour was offered, skipped or done.
 const welcomeOverlay = document.getElementById('welcome-overlay');
 const welcomeTitle   = document.getElementById('welcome-title');
 const welcomeSamples = document.getElementById('welcome-samples');
+const welcomeText    = document.getElementById('welcome-text');
+const welcomeStart   = document.getElementById('btn-welcome-start');
 let welcomeOpener = null;
 let welcomeFirst = false;
 const guideFiles = {};
@@ -1916,12 +2222,15 @@ function openHelpPanel(opener, topic) {
 function openWelcome(first, opener = document.activeElement) {
   welcomeFirst = first;
   welcomeOpener = opener;
+  // A first visit gets the four-step basics, later ones the full tour
   welcomeTitle.dataset.i18n = first ? 'welcome.title' : 'welcome.titleAgain';
-  welcomeTitle.textContent = t(welcomeTitle.dataset.i18n);
+  welcomeText.dataset.i18n = first ? 'welcome.text' : 'welcome.textAll';
+  welcomeStart.dataset.i18n = first ? 'welcome.basics' : 'welcome.start';
+  [welcomeTitle, welcomeText, welcomeStart].forEach(el => { el.textContent = t(el.dataset.i18n); });
   welcomeSamples.checked = true;
   welcomeOverlay.classList.remove('leaving');
   welcomeOverlay.classList.add('active');
-  document.getElementById('btn-welcome-start').focus();
+  welcomeStart.focus();
 }
 
 function closeWelcome(returnFocus = true) {
@@ -1940,9 +2249,9 @@ function skipWelcome() {
   showToast(() => t('tour.later'));
 }
 
-document.getElementById('btn-welcome-start').addEventListener('click', () => {
+welcomeStart.addEventListener('click', () => {
   closeWelcome(false);
-  startTour({ opener: welcomeOpener, samples: welcomeSamples.checked });
+  startTour({ opener: welcomeOpener, samples: welcomeSamples.checked, basics: welcomeFirst });
 });
 document.getElementById('btn-welcome-skip').addEventListener('click', skipWelcome);
 welcomeOverlay.addEventListener('click', (e) => {
@@ -1955,7 +2264,7 @@ welcomeOverlay.addEventListener('keydown', (e) => trapTab(e, welcomeOverlay));
 function offerTour() {
   if (toastEl.classList.contains('active') || localStorage.getItem('tour') !== null) return;
   localStorage.setItem('tour', 'offered');
-  showToast(() => t('tour.offer'), 'welcome.start', () => startTour({ opener: null }));
+  showToast(() => t('tour.offer'), 'tour.offerGo', () => startTour({ opener: null, basics: true }));
 }
 
 document.getElementById('btn-tour').addEventListener('click', (e) => takeTour(e.currentTarget));
@@ -2000,24 +2309,46 @@ function loadSmart() {
 
 document.addEventListener('keydown', (e) => {
   // Esc closes whatever is on top: calendar, modal, smart search prompt,
-  // welcome card, side menu, then search (the tour and Help take their own)
+  // welcome card, side menu, Select mode, then search (the tour, Help and
+  // the card menu take their own)
   if (e.key === 'Escape') {
     if (!calendar.hidden) closeCalendar();
     else if (modalOverlay.classList.contains('active')) closeModal();
     else if (smartOverlay.classList.contains('active')) closeSmartDialog();
     else if (welcomeOverlay.classList.contains('active')) skipWelcome();
     else if (asideOverlay.classList.contains('active')) closeAside();
+    else if (selecting) setSelectMode(false);
     else if (searchBar.classList.contains('active')) closeSearch();
     return;
   }
 
-  // N opens a new task, but not while typing, with Ctrl/Cmd/Alt held,
+  // Letter and Delete shortcuts wait while typing, with Ctrl/Cmd/Alt held,
   // or while the modal, side menu or a prompt is open. e.code is the
-  // physical key, so it also works with an Arabic keyboard layout (where N types ى).
-  if (e.code !== 'KeyN') return;
+  // physical key, so they also work with an Arabic keyboard layout.
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (isTypingTarget(e.target)) return;
   if ([modalOverlay, asideOverlay, smartOverlay, welcomeOverlay].some(el => el.classList.contains('active'))) return;
+
+  // Delete: the selected tasks in Select mode, else the focused card
+  if (e.key === 'Delete') {
+    const row = e.target.closest?.('.task-row');
+    const ids = selecting ? [...selectedIds] : row ? [row.dataset.id] : [];
+    if (!ids.length) return;
+    e.preventDefault();
+    if (selecting) setSelectMode(false);
+    deleteTasks(ids);
+    return;
+  }
+
+  // S starts or ends Select mode
+  if (e.code === 'KeyS' && (tasks.length || selecting)) {
+    e.preventDefault();
+    setSelectMode(!selecting);
+    return;
+  }
+
+  // N opens a new task (with an Arabic layout that key types ى)
+  if (e.code !== 'KeyN') return;
   e.preventDefault();
   openModal();
 });

@@ -41,35 +41,23 @@
 
     <!-- HEADER -->
     <header class="header">
-      <div class="header-left">
-        <button class="icon-btn shine" id="btn-add" data-i18n-title="header.add" data-i18n-aria-label="header.add">
-          <i data-lucide="plus"></i>
-        </button>
-        <button class="icon-btn" id="btn-delete" disabled>
-          <i data-lucide="trash-2"></i>
-        </button>
-        <button class="icon-btn" id="btn-edit" disabled>
-          <i data-lucide="pencil"></i>
-        </button>
-        <button class="icon-btn" id="btn-reload" data-i18n-title="header.reload" data-i18n-aria-label="header.reload">
-          <i data-lucide="rotate-cw"></i>
-        </button>
-      </div>
-
       <div class="header-center">
         <h1 class="app-title" data-i18n="app.title"></h1>
       </div>
 
       <div class="header-right">
-        <button class="lang-btn" id="btn-lang" type="button" data-i18n-title="lang.switch" data-i18n-aria-label="lang.switch"></button>
-        <button class="icon-btn" id="btn-filter" data-i18n-title="header.filter" data-i18n-aria-label="header.filter">
-          <i data-lucide="filter"></i>
-        </button>
-        <button class="icon-btn" id="btn-search" data-i18n-title="header.search" data-i18n-aria-label="header.search">
+        <button class="icon-btn header-btn" id="btn-search" data-i18n-title="header.search" data-i18n-aria-label="header.search">
           <i data-lucide="search"></i>
+          <span class="header-caption" data-i18n="header.search.short" aria-hidden="true"></span>
         </button>
-        <button class="icon-btn" id="btn-menu" data-i18n-title="header.menu" data-i18n-aria-label="header.menu">
+        <button class="icon-btn header-btn" id="btn-filter" data-i18n-title="header.filter" data-i18n-aria-label="header.filter">
+          <i data-lucide="filter"></i>
+          <span class="header-caption" data-i18n="header.filter.short" aria-hidden="true"></span>
+        </button>
+        <button class="lang-btn" id="btn-lang" type="button" data-i18n-title="lang.switch" data-i18n-aria-label="lang.switch"></button>
+        <button class="icon-btn header-btn" id="btn-menu" data-i18n-title="header.menu" data-i18n-aria-label="header.menu">
           <i data-lucide="menu"></i>
+          <span class="header-caption" data-i18n="header.menu.short" aria-hidden="true"></span>
         </button>
       </div>
     </header>
@@ -173,6 +161,16 @@
 
       <!-- LIST TOOLBAR -->
       <div class="list-toolbar">
+        <!-- Add task: a text button here, a round + in the bottom corner on phones -->
+        <button type="button" class="btn-add shine" id="btn-add" aria-haspopup="dialog" data-i18n-title="header.add" data-i18n-aria-label="header.addLabel">
+          <i data-lucide="plus" aria-hidden="true"></i>
+          <span class="btn-add-text" data-i18n="header.addLabel"></span>
+        </button>
+        <!-- Select mode: pick several tasks to complete or delete -->
+        <button type="button" class="select-btn" id="btn-select" aria-pressed="false">
+          <i data-lucide="list-checks" aria-hidden="true"></i>
+          <span data-i18n="select.start"></span>
+        </button>
         <!-- Plan my day (AI features, ai.js) -->
         <button type="button" class="ai-plan-btn ai-only" id="btn-ai-plan" aria-haspopup="dialog">
           <i data-lucide="list-ordered"></i>
@@ -189,6 +187,24 @@
 
       <!-- TASK LIST -->
       <section class="task-list" id="task-list"></section>
+
+      <!-- CARD MENU: opened from a card's ... button -->
+      <div class="task-menu" id="task-menu" role="menu" hidden>
+        <button type="button" class="task-menu-item" role="menuitem" data-action="edit"><i data-lucide="pencil" aria-hidden="true"></i><span data-i18n="task.edit"></span></button>
+        <button type="button" class="task-menu-item" role="menuitem" data-action="complete"><i data-lucide="square-check-big" aria-hidden="true"></i><span></span></button>
+        <button type="button" class="task-menu-item" role="menuitem" data-action="duplicate"><i data-lucide="copy" aria-hidden="true"></i><span data-i18n="task.duplicate"></span></button>
+        <button type="button" class="task-menu-item" role="menuitem" data-action="delete"><i data-lucide="trash-2" aria-hidden="true"></i><span data-i18n="task.delete"></span></button>
+      </div>
+
+      <!-- SELECT BAR: shown in Select mode -->
+      <div class="select-bar" id="select-bar" role="toolbar" data-i18n-aria-label="select.bar" inert>
+        <span class="select-count" id="select-count" aria-live="polite"></span>
+        <div class="select-actions">
+          <button type="button" class="select-action" id="btn-select-complete"><i data-lucide="square-check-big" aria-hidden="true"></i><span data-i18n="select.complete"></span></button>
+          <button type="button" class="select-action" id="btn-select-delete"><i data-lucide="trash-2" aria-hidden="true"></i><span data-i18n="select.delete"></span></button>
+          <button type="button" class="select-action" id="btn-select-cancel"><i data-lucide="x" aria-hidden="true"></i><span data-i18n="select.cancel"></span></button>
+        </div>
+      </div>
 
       <!-- EMPTY STATE: a clipboard with a check -->
       <div class="empty-state" id="empty-state">
@@ -338,6 +354,12 @@
 
         </div>
 
+        <!-- Complete and Delete, only when editing a task -->
+        <div class="modal-task-actions" id="modal-task-actions" hidden>
+          <button type="button" class="btn-secondary modal-action" id="btn-modal-complete"><i data-lucide="square-check-big" aria-hidden="true"></i><span></span></button>
+          <button type="button" class="btn-secondary modal-action" id="btn-modal-delete"><i data-lucide="trash-2" aria-hidden="true"></i><span data-i18n="task.delete"></span></button>
+        </div>
+
         <div class="modal-footer">
           <button class="btn-secondary" id="btn-cancel" data-i18n="modal.cancel"></button>
           <button class="btn-primary shine" id="btn-save" data-i18n="modal.save"></button>
@@ -475,6 +497,14 @@
               <dt><kbd>Esc</kbd></dt>
               <dd data-i18n="shortcut.close"></dd>
             </div>
+            <div class="shortcut-row">
+              <dt><kbd>S</kbd></dt>
+              <dd data-i18n="shortcut.select"></dd>
+            </div>
+            <div class="shortcut-row">
+              <dt><kbd>Delete</kbd></dt>
+              <dd data-i18n="shortcut.delete"></dd>
+            </div>
           </dl>
         </section>
 
@@ -538,7 +568,7 @@
 
         <div class="modal-footer">
           <button class="btn-secondary" id="btn-welcome-skip" data-i18n="welcome.skip"></button>
-          <button class="btn-main" id="btn-welcome-start" data-i18n="welcome.start"></button>
+          <button class="btn-main" id="btn-welcome-start" data-i18n="welcome.basics"></button>
         </div>
       </div>
     </div>

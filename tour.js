@@ -3,13 +3,15 @@
 // in a small card beside it. Help is a panel with the same explanations,
 // quick tips, a search box and the keyboard shortcuts. app.js adds this
 // file and tour.css the first time either is opened (startTour,
-// openHelpPanel), and every text comes from i18n.js. Uses tasks, selectedIds, currentFilter,
-// the page elements and many helpers from app.js.
+// openHelpPanel), and every text comes from i18n.js. Uses tasks, selectedIds, selecting,
+// currentFilter, the page elements and many helpers from app.js. A first
+// visit gets the four basics steps, which end with a way into the full tour.
 
 // One step per feature, in the order a new user meets them. target gives
 // the element (or neighbouring elements) to point at. modal, aside, filters
 // and search say what must be open; list steps show every task (filters
-// and search are set aside for them); select steps select one task. ai
+// and search are set aside for them); selecting steps show Select mode with
+// one task selected. ai
 // steps are in the tour only while AI features are on (ai.js), and always
 // in Help.
 const TOUR_STEPS = [
@@ -20,8 +22,9 @@ const TOUR_STEPS = [
   { id: 'preview', icon: 'calendar-clock', modal: true, target: () => [deadlineSummary, deadlineWarning] },
   { id: 'reminder', icon: 'bell-ring', modal: true, target: () => [document.querySelector('label[for="input-reminder"]'), inputReminder] },
   { id: 'suggest', icon: 'sparkles', ai: true, modal: true, target: () => [inputName, document.getElementById('ai-suggest')] },
-  { id: 'select', icon: 'mouse-pointer-click', list: true, select: true, target: () => tourRow('open') },
-  { id: 'edit', icon: 'pencil', list: true, select: true, target: () => [btnDelete, btnEdit] },
+  { id: 'open', icon: 'mouse-pointer-click', list: true, target: () => tourRow('open') },
+  { id: 'more', icon: 'ellipsis', list: true, target: () => tourMore() },
+  { id: 'select', icon: 'list-checks', list: true, selecting: true, target: () => selectBar },
   { id: 'complete', icon: 'square-check-big', list: true, target: () => tourCheckbox() },
   { id: 'overdue', icon: 'lock', list: true, target: () => tourRow('overdue') },
   { id: 'groups', icon: 'layers', list: true, target: () => taskListEl.querySelector('.group-header') || emptyStateEl },
@@ -45,6 +48,12 @@ const TOUR_STEPS = [
     target: () => [document.getElementById('btn-tour'), document.getElementById('btn-help')] },
 ];
 
+// The first visit's basics: add, open, tick, and the menu for the rest
+const BASIC_STEPS = [
+  ...['add', 'open', 'complete'].map(id => TOUR_STEPS.find(step => step.id === id)),
+  { id: 'menu', icon: 'menu', target: () => btnMenu },
+];
+
 // Numbers in the texts: the smart search download (SMART_DOWNLOAD_MB in
 // semantic.js, which may not be loaded)
 const GUIDE_PARAMS = {
@@ -63,6 +72,12 @@ function tourRow(kind) {
     ? row.classList.contains('overdue')
     : !row.classList.contains('overdue') && !row.classList.contains('completed'));
   return match || rows[0] || emptyStateEl;
+}
+
+// The ... button of a card, else the card or the empty list message
+function tourMore() {
+  const row = tourRow('open');
+  return row.querySelector('.task-more') || row;
 }
 
 // A box that can still be ticked, else a card
@@ -139,10 +154,12 @@ const tourAsidePanel = document.getElementById('aside-panel');
 
 let tourEl = null;
 let tourCard, tourBody, tourContent, tourSpot, tourIcon, tourCount, tourTitle, tourText;
-let tourBar, tourLive, tourBackBtn, tourNextBtn, tourNextText;
+let tourBar, tourLive, tourBackBtn, tourNextBtn, tourNextText, tourAllBtn;
 let tourIndex = 0;
-// This run's steps (TOUR_STEPS without the AI ones when they are off)
+// This run's steps: the basics, or TOUR_STEPS without the AI ones when
+// they are off
 let tourSteps = TOUR_STEPS;
+let tourBasics = false;
 // What the tour opened, changed or hid, to put back when it ends
 let tourSaved = null;
 let tourInert = [];
@@ -165,6 +182,9 @@ function buildTour() {
           <h2 class="tour-title" id="tour-title"></h2>
           <p class="tour-text" id="tour-text"></p>
         </div>
+        <button type="button" class="btn-secondary tour-all" hidden>
+          <i data-lucide="route" aria-hidden="true"></i><span data-i18n="tour.all"></span>
+        </button>
         <div class="tour-progress" aria-hidden="true"><div class="tour-progress-bar"></div></div>
         <div class="tour-actions">
           <button type="button" class="tour-skip" data-i18n="tour.skip"></button>
@@ -198,11 +218,13 @@ function buildTour() {
   tourBackBtn = find('.tour-back');
   tourNextBtn = find('.tour-next');
   tourNextText = find('.tour-next-text');
+  tourAllBtn = find('.tour-all');
   lucide.createIcons({ root: tourEl });
 
   find('.tour-skip').addEventListener('click', () => endTour(false));
   tourBackBtn.addEventListener('click', () => tourGo(-1));
   tourNextBtn.addEventListener('click', () => tourGo(1));
+  tourAllBtn.addEventListener('click', tourShowEverything);
   // A tap on the dimmed page nudges the card, which is where to answer
   tourEl.addEventListener('click', (e) => {
     if (tourCard.contains(e.target)) return;
@@ -218,9 +240,9 @@ function buildTour() {
   });
 }
 
-// opener gets focus back at the end (or the + button); samples adds the
-// sample tasks when the list is empty
-function runTour({ opener = null, samples = false } = {}) {
+// opener gets focus back at the end (or the Add task button); samples adds
+// the sample tasks when the list is empty; basics runs the four basics steps
+function runTour({ opener = null, samples = false, basics = false } = {}) {
   if (tourEl) return;
   hideToast();
   if (smartOverlay.classList.contains('active')) closeSmartDialog();
@@ -235,8 +257,11 @@ function runTour({ opener = null, samples = false } = {}) {
     filterBar: filterBar.classList.contains('active'),
     searchBar: searchBar.classList.contains('active'),
     selection: [...selectedIds],
+    selecting,
     filters: null,
   };
+  setSelectMode(false);
+  closeTaskMenu(false);
   if (modalOverlay.classList.contains('active')) closeModal();
 
   buildTour();
@@ -253,12 +278,27 @@ function runTour({ opener = null, samples = false } = {}) {
   window.addEventListener('keydown', tourKeydown, true);
   tourPlaced = '';
   tourIndex = 0;
-  // AI steps need AI features on and ai.js loaded
-  const aiReady = localStorage.getItem('ai') === 'on' && document.getElementById('ai-suggest');
-  tourSteps = TOUR_STEPS.filter(step => !step.ai || aiReady);
+  tourBasics = basics;
+  tourSteps = basics ? BASIC_STEPS : fullTourSteps();
   showTourStep(0);
   tourNextBtn.focus();
   tourFollow();
+}
+
+// AI steps need AI features on and ai.js loaded
+function fullTourSteps() {
+  const aiReady = localStorage.getItem('ai') === 'on' && document.getElementById('ai-suggest');
+  return TOUR_STEPS.filter(step => !step.ai || aiReady);
+}
+
+// The basics' last step leads on into the full tour, with the page as it is
+function tourShowEverything() {
+  tourBasics = false;
+  tourSteps = fullTourSteps();
+  // A new first step, so the card swaps its text
+  tourIndex = -1;
+  showTourStep(0);
+  tourNextBtn.focus();
 }
 
 function showTourStep(index) {
@@ -297,8 +337,8 @@ function applyTourState(step) {
 
   if (step.list) tourShowAll();
   else tourPutBackFilters();
-  const demo = step.select && tourRow('open');
-  tourSelect(demo && demo.dataset.id ? [demo.dataset.id] : tourSaved.selection);
+  const demo = step.selecting && tourRow('open');
+  tourSelect(demo && demo.dataset.id ? [demo.dataset.id] : [], Boolean(step.selecting));
 }
 
 // List steps show every task: a status, label or priority filter and the
@@ -331,11 +371,13 @@ function tourSetFilters({ status, label, priority, query }) {
   applyFilterAndSearch();
 }
 
-// Selects tasks without redrawing the list
-function tourSelect(ids) {
-  selectedIds = new Set(ids);
+// Starts or ends Select mode and selects tasks, without redrawing the list
+function tourSelect(ids, on) {
+  setSelectMode(on);
+  selectedIds = new Set(on ? ids : []);
   taskListEl.querySelectorAll('.task-row').forEach(row => {
     row.classList.toggle('selected', selectedIds.has(row.dataset.id));
+    if (on) row.querySelector('.task-name').setAttribute('aria-pressed', selectedIds.has(row.dataset.id));
   });
   updateActionButtons();
 }
@@ -353,6 +395,7 @@ function renderTourCard(swap = false) {
   tourNextText.textContent = t(last ? 'tour.finish' : 'tour.next');
   tourNextBtn.querySelector('.tour-next-arrow').toggleAttribute('hidden', last);
   tourNextBtn.querySelector('.tour-next-done').toggleAttribute('hidden', !last);
+  tourAllBtn.hidden = !(tourBasics && last);
   tourBackBtn.disabled = tourIndex === 0;
   tourBar.style.width = `${(tourIndex + 1) / total * 100}%`;
   if (tourIcon.dataset.icon !== step.icon) {
@@ -541,7 +584,7 @@ function endTour(finished) {
   filterBar.classList.toggle('active', saved.filterBar);
   searchBar.classList.toggle('active', saved.searchBar);
   removeTourSamples();
-  tourSelect([...selectedIds]);
+  tourSelect([...selectedIds], saved.selecting);
   window.scrollTo({ top: saved.scroll, behavior: 'instant' });
 
   const asideOpen = asideOverlay.classList.contains('active');
@@ -552,7 +595,8 @@ function endTour(finished) {
   if (reducedMotion.matches) layer.remove();
   else layer.classList.add('leaving');
   localStorage.setItem('tour', finished ? 'done' : 'skipped');
-  showToast(() => t(finished ? 'tour.finished' : 'tour.later'));
+  const message = !finished ? 'tour.later' : tourBasics ? 'tour.basicsDone' : 'tour.finished';
+  showToast(() => t(message));
   restoreFocus(saved.opener, btnAdd);
 }
 
@@ -560,12 +604,14 @@ function endTour(finished) {
 
 // The tour's explanations as topics (the shortcuts get their own list)
 const HELP_TOPICS = TOUR_STEPS.filter(step => step.id !== 'shortcuts' && step.id !== 'help');
-const HELP_TIPS = ['select', 'locked', 'new', 'undo', 'label', 'reload', 'backup'];
+const HELP_TIPS = ['open', 'longpress', 'locked', 'new', 'undo', 'label', 'sync', 'backup'];
 // Keys (written as is, or a name from i18n.js) and what they do
 const HELP_KEYS = [
   [['N'], 'shortcut.new'],
   [['Enter'], 'shortcut.save'],
   [['Esc'], 'shortcut.close'],
+  [['S'], 'shortcut.select'],
+  [['Delete'], 'shortcut.delete'],
   [['help.key.arrows'], 'help.key.calendar'],
   [['Page Up', 'Page Down'], 'help.key.month'],
   [['help.key.back', 'help.key.next'], 'help.key.tour'],
@@ -597,7 +643,7 @@ function buildHelp() {
         </div>
       </div>
       <button type="button" class="btn-main help-tour">
-        <i data-lucide="route" aria-hidden="true"></i><span data-i18n="welcome.start"></span>
+        <i data-lucide="route" aria-hidden="true"></i><span data-i18n="tour.full"></span>
       </button>
       <section class="help-section" aria-labelledby="help-tips-title">
         <h3 class="help-heading" id="help-tips-title" data-i18n="help.tips"></h3>

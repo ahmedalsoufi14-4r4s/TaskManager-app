@@ -237,7 +237,6 @@ html[lang="ar"] .welcome-text {
   box-shadow: var(--shadow-md);
 }
 
-.header-left,
 .header-right {
   display: flex;
   align-items: center;
@@ -246,7 +245,13 @@ html[lang="ar"] .welcome-text {
 
 .header-center {
   flex: 1;
-  text-align: center;
+  min-width: 0;
+  text-align: start;
+}
+
+/* Words under the header icons, on phones only (no tooltips there) */
+.header-caption {
+  display: none;
 }
 
 .app-title {
@@ -295,38 +300,9 @@ html[lang="ar"] .welcome-text {
   background-color: var(--on-main-soft);
 }
 
-/* Add task: the accent button in the header */
-#btn-add {
-  background-color: var(--accent);
-  color: var(--on-accent);
-  box-shadow: 0 2px 10px var(--halo);
-}
-
-#btn-add:hover {
-  background-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--on-main-soft), 0 6px 18px var(--halo);
-}
-
-#btn-add:active {
-  transform: scale(0.94);
-}
-
 /* Each header icon moves in its own way on hover */
-#btn-add:hover svg,
 .icon-btn:hover svg.lucide-x {
   transform: rotate(90deg);
-}
-
-#btn-delete:enabled:hover svg {
-  animation: shake 0.45s ease-out;
-}
-
-#btn-edit:enabled:hover svg {
-  animation: wiggle 0.5s ease-out;
-}
-
-#btn-reload:hover svg {
-  animation: spin 0.6s ease-out;
 }
 
 #btn-filter:hover svg {
@@ -395,7 +371,7 @@ html[lang="ar"] .welcome-text {
   to { transform: perspective(240px) rotateX(360deg); }
 }
 
-/* Edit/Delete with nothing (or too much) selected */
+/* Icon buttons that can't be used yet (such as Quick add's go button) */
 .icon-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -1299,6 +1275,37 @@ html[lang="ar"] .welcome-text {
   font-weight: 700;
 }
 
+/* Complete and Delete when editing, above Cancel and Save */
+.modal-task-actions {
+  display: flex;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.modal-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 0;
+}
+
+.modal-action svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform 0.3s ease-out;
+}
+
+#btn-modal-complete:enabled:hover svg {
+  transform: scale(1.15);
+}
+
+#btn-modal-delete:hover svg {
+  animation: shake 0.45s ease-out;
+}
+
 .modal-footer {
   display: flex;
   justify-content: flex-end;
@@ -1405,6 +1412,10 @@ html[lang="ar"] .welcome-text {
   box-shadow: var(--shadow-sm);
   transition: transform 0.2s ease-out, box-shadow 0.2s ease-out, border-color 0.2s ease-out;
   cursor: pointer;
+  /* A long press selects the card, it doesn't select text */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .task-row:hover {
@@ -1425,8 +1436,14 @@ html[lang="ar"] .welcome-text {
   box-shadow: var(--shadow-md);
 }
 
-/* Click-to-select highlight, used for edit/delete: a main-colour outline
-   with a yellow halo around it */
+/* Keyboard focus on the task name, the card's open button, rings the card */
+.task-row:has(.task-name:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-md);
+}
+
+/* Selected in Select mode: a main-colour outline with a yellow halo */
 .task-row.selected {
   outline: 2px solid var(--main-tint);
   outline-offset: 0;
@@ -1499,15 +1516,171 @@ html[lang="ar"] .welcome-text {
   min-width: 0;
 }
 
+/* The name is the button that opens the task (a tap anywhere on the card
+   does the same) */
 .task-name {
+  display: block;
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: var(--font);
   font-size: 15px;
   font-weight: 600;
+  line-height: inherit;
+  text-align: start;
   color: var(--text);
+  cursor: pointer;
   min-width: 0;
   max-width: 300px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.task-name:focus-visible {
+  outline: none;
+}
+
+/* The card's ... button opens its menu; the dots spread on hover */
+.task-more {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-block: -9px;
+  margin-inline: -6px -10px;
+  flex-shrink: 0;
+  background-color: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--main-tint);
+  cursor: pointer;
+  transition: background-color 0.2s ease-out, transform 0.2s ease-out;
+}
+
+.task-more svg > * {
+  transition: transform 0.25s ease-out;
+}
+
+.task-more:hover,
+.task-more[aria-expanded="true"] {
+  background-color: var(--hover-tint);
+}
+
+/* Lucide draws the middle dot first, then the right and left ones */
+.task-more:hover svg > :nth-child(2) {
+  transform: translateX(2px);
+}
+
+.task-more:hover svg > :nth-child(3) {
+  transform: translateX(-2px);
+}
+
+.task-more:active {
+  background-color: var(--press-tint);
+  transform: scale(0.92);
+  transition-duration: 0.1s;
+}
+
+/* Select mode: the card selects as a whole, so its own controls rest */
+.selecting .task-checkbox,
+.selecting .task-more {
+  visibility: hidden;
+}
+
+/* ── Card menu ──
+   Pops from the ... button, lined up with its end side */
+.task-menu {
+  position: absolute;
+  z-index: 40;
+  min-width: 210px;
+  padding: 6px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  transform-origin: top right;
+  animation: menu-in 0.18s ease-out;
+}
+
+[dir="rtl"] .task-menu {
+  transform-origin: top left;
+}
+
+.task-menu[data-side="above"] {
+  transform-origin: bottom right;
+}
+
+[dir="rtl"] .task-menu[data-side="above"] {
+  transform-origin: bottom left;
+}
+
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.94); }
+}
+
+.task-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  background-color: transparent;
+  border: none;
+  border-radius: 10px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 0.15s ease-out, transform 0.15s ease-out;
+}
+
+.task-menu-item svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--main-tint);
+  transition: transform 0.25s ease-out;
+}
+
+.task-menu-item:hover {
+  background-color: var(--hover-tint);
+}
+
+.task-menu-item:active {
+  background-color: var(--press-tint);
+  transform: scale(0.98);
+  transition-duration: 0.1s;
+}
+
+.task-menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.task-menu-item[data-action="edit"]:hover svg {
+  animation: wiggle 0.5s ease-out;
+}
+
+.task-menu-item[data-action="delete"]:hover svg {
+  animation: shake 0.45s ease-out;
+}
+
+.task-menu-item:enabled:hover svg {
+  transform: scale(1.12);
+}
+
+.task-menu-item:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+  background-color: transparent;
+  transform: none;
+}
+
+.task-menu-item:disabled svg {
+  color: var(--muted);
 }
 
 .task-date {
@@ -2204,6 +2377,210 @@ html:not(.speech) .ai-mic {
   animation: drop-in 0.25s ease-out;
 }
 
+/* ── Add task ──
+   The accent button with text at the start of the list toolbar. On phones
+   it becomes a round + in the bottom end corner (see the phone rules). */
+.btn-add {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding-inline: 16px 20px;
+  background-color: var(--accent);
+  color: var(--on-accent);
+  border: 2px solid var(--main-tint);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out, opacity 0.2s ease-in, visibility 0.2s;
+}
+
+.btn-add svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  transition: transform 0.3s ease-out;
+}
+
+.btn-add:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md), 0 0 0 4px var(--halo);
+}
+
+.btn-add:hover svg {
+  transform: rotate(90deg);
+}
+
+.btn-add:active {
+  transform: scale(0.96);
+  box-shadow: var(--shadow-sm);
+  transition-duration: 0.1s;
+}
+
+/* Select: an outlined pill, filled while Select mode is on */
+.select-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  background-color: var(--surface);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  color: var(--main-tint);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease-out, border-color 0.2s ease-out, transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.select-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform 0.3s ease-out;
+}
+
+.select-btn:hover {
+  border-color: var(--main-tint);
+  background-color: var(--main-soft);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.select-btn:hover svg {
+  transform: scale(1.12);
+}
+
+.select-btn:active {
+  transform: scale(0.96);
+  box-shadow: var(--shadow-sm);
+  transition-duration: 0.1s;
+}
+
+.select-btn[aria-pressed="true"] {
+  border-color: var(--main-tint);
+  background-color: var(--main-soft);
+  box-shadow: inset 0 0 0 1px var(--main-tint);
+}
+
+/* ── Select bar ──
+   Slides up from the bottom in Select mode, on the main colour like the
+   toast */
+.select-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px;
+  padding-inline-start: 20px;
+  background-color: var(--main);
+  color: var(--on-main);
+  --focus: var(--accent);
+  border: 1px solid var(--on-main-soft);
+  border-radius: 18px;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, 24px);
+  transition: opacity 0.2s ease-in, transform 0.2s ease-in, visibility 0s 0.2s;
+}
+
+.select-bar.active {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+}
+
+.select-count {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.select-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.select-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  background-color: var(--on-main-soft);
+  border: 1.5px solid var(--on-main-line);
+  border-radius: 999px;
+  color: var(--on-main);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease-out, border-color 0.2s ease-out, transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.select-action svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform 0.3s ease-out;
+}
+
+.select-action:enabled:hover {
+  border-color: var(--on-main);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.select-action:enabled:active {
+  transform: scale(0.96);
+  box-shadow: none;
+  transition-duration: 0.1s;
+}
+
+.select-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#btn-select-complete:enabled:hover svg {
+  transform: scale(1.15);
+}
+
+#btn-select-delete:enabled:hover svg {
+  animation: shake 0.45s ease-out;
+}
+
+#btn-select-cancel:hover svg {
+  transform: rotate(90deg);
+}
+
+/* The toast rises above the bar */
+.selecting .toast {
+  bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+/* Room under the last card so the bar never covers it */
+.selecting .main {
+  padding-bottom: calc(110px + env(safe-area-inset-bottom));
+}
+
 /* ── List toolbar ── */
 .list-toolbar {
   display: flex;
@@ -2809,35 +3186,110 @@ kbd {
 /* Mobile phones */
 @media (max-width: 480px) {
   .header {
-    justify-content: center;
-    padding: 6px;
-    gap: 2px 0;
+    padding-block: 4px;
+    padding-inline: 14px 4px;
+    gap: 0;
   }
 
-  /* Title on its own row (flex-basis, since flex: 1 overrides width) */
-  .header-center {
-    order: -1;
-    flex-basis: 100%;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  .app-title {
+    font-size: 17px;
   }
 
-  /* Language switch in the title row's end corner, so the icon row fits */
   .lang-btn {
-    position: absolute;
-    top: 6px;
-    inset-inline-end: 8px;
-    margin: 0;
-    padding: 0 12px;
+    margin-inline: 2px;
+    padding: 0 10px;
     font-size: 13px;
   }
 
-  /* Seven 44px buttons fit a 320px screen with no gaps */
-  .header-left,
   .header-right {
     gap: 0;
+  }
+
+  /* Header icons get their word under them */
+  .header-btn {
+    width: 50px;
+    height: 56px;
+    flex-direction: column;
+    gap: 3px;
+    border-radius: 14px;
+  }
+
+  .header-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .header-caption {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+
+  /* Add task: a round + in the bottom end corner, gone in Select mode */
+  .btn-add {
+    position: fixed;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    inset-inline-end: 18px;
+    z-index: 30;
+    width: 60px;
+    height: 60px;
+    padding: 0;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .btn-add svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .btn-add-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .selecting .btn-add {
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.6);
+  }
+
+  /* The bar spans the screen, its buttons in a row under the count */
+  .select-bar {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-width: none;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px;
+    transform: translateY(24px);
+  }
+
+  .select-bar.active {
+    transform: none;
+  }
+
+  .select-count {
+    text-align: center;
+  }
+
+  .select-action {
+    flex: 1 1 0;
+    padding: 0 8px;
+  }
+
+  /* The toast sits above the + button, and above the bar */
+  .toast {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  .selecting .toast {
+    bottom: calc(142px + env(safe-area-inset-bottom));
   }
 
   .hero {
@@ -2853,17 +3305,31 @@ kbd {
     padding: 12px 14px 14px;
   }
 
+  /* Room under the last card for the + button, or the taller bar */
   .main {
-    padding: 4px 14px 28px;
+    padding: 4px 14px 100px;
   }
 
-  /* The checkbox sits in the top end corner, so cards stay short */
+  .selecting .main {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+
+  /* The checkbox sits in the top end corner and the ... button in the
+     bottom one, so cards stay short */
   .task-row {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
+    min-height: 100px;
     padding: 14px;
     padding-inline-end: 56px;
+  }
+
+  .task-more {
+    position: absolute;
+    bottom: 4px;
+    inset-inline-end: 5px;
+    margin: 0;
   }
 
   .task-info {

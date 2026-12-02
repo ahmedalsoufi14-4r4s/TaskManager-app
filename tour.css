@@ -191,6 +191,26 @@ html[lang="ar"] .help-topic-text {
 }
 
 /* Grows from the start side, so it mirrors in Arabic */
+/* The basics' last step leads on into the full tour */
+.tour-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.tour-all svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform 0.3s ease-out;
+}
+
+.tour-all:hover svg {
+  transform: translateX(calc(3px * var(--dir)));
+}
+
 .tour-progress {
   height: 6px;
   border-radius: 999px;
