@@ -2288,6 +2288,24 @@ html[lang="ar"] .welcome-text {
   background-color: var(--press-tint);
 }
 
+/* An item that matches the search: tinted, bold and outlined, so it is not only colour */
+.sub-item.match {
+  background-color: var(--main-soft);
+  box-shadow: inset 0 0 0 1px var(--press-tint);
+}
+
+.sub-item.match:hover {
+  background-color: color-mix(in srgb, var(--main-tint) 16%, var(--surface));
+}
+
+.sub-item.match:active {
+  background-color: color-mix(in srgb, var(--main-tint) 24%, var(--surface));
+}
+
+.sub-item.match .sub-text {
+  font-weight: 700;
+}
+
 .sub-text {
   min-width: 0;
   font-size: 14px;

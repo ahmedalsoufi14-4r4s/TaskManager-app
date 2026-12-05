@@ -231,6 +231,10 @@ const emptyStateEl = document.getElementById('empty-state');
 let selectedIds = new Set();
 // Cards whose checklist is open (kept while the list redraws)
 const openChecklists = new Set();
+// The search text of the current draw, and cards whose search-opened
+// checklist the user closed again (cleared when the text changes)
+let searchQuery = '';
+const searchClosed = new Set();
 // Select mode: a tap on a card selects it instead of opening it
 let selecting = false;
 let currentSort = localStorage.getItem('sort') || 'deadline';
@@ -418,7 +422,10 @@ function renderTaskRow(task, related = false) {
   const repeatTag = !repeat ? '' : `<span class="task-repeat" title="${escapeHTML(t('repeat.title', { value: repeatText(repeat) }))}">
         <i data-lucide="repeat" aria-hidden="true"></i><span class="sr-only">${escapeHTML(t('field.repeat'))}: </span>${escapeHTML(repeatText(repeat))}</span>`;
   const items = taskChecklist(task);
-  const open = items.length > 0 && openChecklists.has(task.id);
+  // A search that matches only items opens the card so they show
+  const hits = items.map(item => !!searchQuery && normalizeSearchText(item.text).includes(searchQuery));
+  const itemsOnly = hits.includes(true) && !normalizeSearchText(task.name).includes(searchQuery);
+  const open = items.length > 0 && (openChecklists.has(task.id) || (itemsOnly && !searchClosed.has(task.id)));
   row.innerHTML = `
     <div class="task-info">
       ${relatedHint}
@@ -441,7 +448,7 @@ function renderTaskRow(task, related = false) {
       title="${escapeHTML(t('task.more'))}" aria-label="${escapeHTML(t('task.moreFor', { name: task.name }))}">
       <i data-lucide="ellipsis" aria-hidden="true"></i>
     </button>
-    ${items.length ? checklistPanel(task, items, open) : ''}
+    ${items.length ? checklistPanel(task, items, open, hits) : ''}
   `;
 
   return row;
@@ -468,12 +475,12 @@ function checklistChip(task, items, open) {
       </button>`;
 }
 
-function checklistPanel(task, items, open) {
+function checklistPanel(task, items, open, hits = []) {
   return `<div class="sub-panel${open ? ' open' : ''}" id="sub-${escapeHTML(String(task.id))}" role="group" aria-label="${escapeHTML(t('checklist.for', { name: task.name }))}">
       <div class="sub-clip"><ul class="sub-list">${items.map((item, index) => `
-        <li><label class="sub-item${item.done ? ' done' : ''}">
+        <li><label class="sub-item${item.done ? ' done' : ''}${hits[index] ? ' match' : ''}">
           <input type="checkbox" class="sub-check" data-index="${index}" ${item.done ? 'checked' : ''} />
-          <span class="sub-text" dir="auto">${escapeHTML(item.text)}</span>
+          <span class="sub-text" dir="auto">${escapeHTML(item.text)}${hits[index] ? `<span class="sr-only"> (${escapeHTML(t('checklist.match'))})</span>` : ''}</span>
         </label></li>`).join('')}
       </ul></div>
     </div>`;
@@ -481,11 +488,18 @@ function checklistPanel(task, items, open) {
 
 function toggleChecklist(row, button) {
   const id = row.dataset.id;
-  const open = !openChecklists.has(id);
-  if (open) openChecklists.add(id);
-  else openChecklists.delete(id);
+  const panel = row.querySelector('.sub-panel');
+  // What is shown decides, so a list the search opened can be closed too
+  const open = !panel.classList.contains('open');
+  if (open) {
+    openChecklists.add(id);
+    searchClosed.delete(id);
+  } else {
+    openChecklists.delete(id);
+    searchClosed.add(id);
+  }
   button.setAttribute('aria-expanded', open);
-  row.querySelector('.sub-panel').classList.toggle('open', open);
+  panel.classList.toggle('open', open);
 }
 
 // Ticks one item. The task, its chip and the bar change in place; when
@@ -2716,6 +2730,8 @@ function updateLabelOptions() {
 
 function applyFilterAndSearch() {
   const query = normalizeSearchText(searchInput.value);
+  if (query !== searchQuery) searchClosed.clear();
+  searchQuery = query;
 
   updateLabelOptions();
   const label = filterLabel.value;
