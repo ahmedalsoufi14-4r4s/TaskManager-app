@@ -14,6 +14,7 @@ A responsive task manager with add/edit/delete, labels, priorities, filtering, s
 - Real-time search
 - Optional smart search by meaning in English and Arabic that runs on the device (Transformers.js), with no task data leaving the browser
 - A reminder per task (none, at the deadline, 5 min to 1 day before, or a custom time), a default reminder for new tasks, and a bell on each card
+- Repeating tasks: daily, weekdays (Sunday to Thursday in Arabic, Monday to Friday in English), weekly, monthly, yearly, or every N days or weeks on chosen weekdays, ending never, on a date or after N times. Ticking one keeps it in history and adds the next with the same reminder (Undo removes it); an overdue one starts again after today. Monthly on the 31st falls on the last day of shorter months. Editing asks: this task only, or this and future. Quick add and AI features understand "every day", "every Monday", «كل يوم», «كل أسبوع»
 - Dark / light / system theme in purple and yellow, with a softly moving background
 - Export a readable .txt report
 - Backup and restore tasks as JSON, with a gentle weekly backup reminder that can be turned off

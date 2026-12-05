@@ -21,6 +21,7 @@ const TOUR_STEPS = [
   { id: 'time', icon: 'clock', modal: true, target: () => document.querySelectorAll('.deadline-field')[1] },
   { id: 'preview', icon: 'calendar-clock', modal: true, target: () => [deadlineSummary, deadlineWarning] },
   { id: 'reminder', icon: 'bell-ring', modal: true, target: () => [document.querySelector('label[for="input-reminder"]'), inputReminder] },
+  { id: 'repeat', icon: 'repeat', modal: true, target: () => [document.querySelector('label[for="input-repeat"]'), inputRepeat] },
   { id: 'suggest', icon: 'sparkles', ai: true, modal: true, target: () => [inputName, document.getElementById('ai-suggest')] },
   { id: 'open', icon: 'mouse-pointer-click', list: true, target: () => tourRow('open') },
   { id: 'more', icon: 'ellipsis', list: true, target: () => tourMore() },
@@ -606,7 +607,7 @@ function endTour(finished) {
 
 // The tour's explanations as topics (the shortcuts get their own list)
 const HELP_TOPICS = TOUR_STEPS.filter(step => step.id !== 'shortcuts' && step.id !== 'help');
-const HELP_TIPS = ['quick', 'open', 'longpress', 'locked', 'nodate', 'new', 'undo', 'label', 'sync', 'backup'];
+const HELP_TIPS = ['quick', 'open', 'longpress', 'locked', 'nodate', 'repeat', 'new', 'undo', 'label', 'sync', 'backup'];
 // Keys (written as is, or a name from i18n.js) and what they do
 const HELP_KEYS = [
   [['N'], 'shortcut.new'],

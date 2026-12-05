@@ -105,6 +105,7 @@ async function aiQuickRead(text) {
   return {
     name: answer.name, date: answer.date || null, time: answer.time || null,
     label: answerLabel(answer) || undefined, priority: answer.priority || undefined, reminder: answer.reminder,
+    repeat: answer.repeat || undefined,
   };
 }
 
@@ -143,6 +144,8 @@ async function aiFillForm(text) {
 function fillForm(task) {
   const fallback = defaultDeadline();
   let { date, time } = task;
+  // A repeat needs a date: today when the words named none
+  if (task.repeat && !date && !time) date = quickDate('today');
   // A time with no day: today if it is still ahead, otherwise tomorrow
   if (time && !date) {
     const now = toDatetimeValue(new Date());
@@ -168,6 +171,14 @@ function fillForm(task) {
   if (task.reminder !== undefined && validReminder(task.reminder)) {
     setReminderField(task.reminder);
     filled.push(inputReminder);
+  }
+  // Only when the words asked for one
+  if (task.repeat) {
+    const repeat = repeatFromType(task.repeat, parseDateText(inputDate.value)?.date);
+    if (repeat) {
+      setRepeatField(repeat);
+      filled.push(inputRepeat);
+    }
   }
   // What the answer set counts as chosen, so a suggestion won't flip it
   suggestChosen = { label: !!label, priority: !!task.priority };

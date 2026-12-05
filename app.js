@@ -57,6 +57,141 @@ function reminderText(minutes, short = false) {
   return t(short ? 'reminder.card' : 'reminder.option', { amount: t(`${short ? 'unit' : 'unitLong'}.${unit}`, { count }) });
 }
 
+// ── Repeat ──
+// A repeating task has one more field, repeat:
+//   { type: daily | weekdays | weekly | monthly | yearly | custom,
+//     days: weekdays 0-6 (weekdays, and custom weeks),
+//     every, unit: day | week (custom),
+//     day: the day of the month it falls on (monthly, yearly),
+//     until: "YYYY-MM-DD" or times: how many are left, this one included,
+//     keep: the name, deadline, label, priority and reminder the next
+//       ones go back to after "This task only" }
+// Tasks without it, and any it can't read, don't repeat.
+const REPEAT_TYPES = ['daily', 'weekdays', 'weekly', 'monthly', 'yearly', 'custom'];
+const DATE_VALUE = /^\d{4}-\d{2}-\d{2}$/;
+const isWholeIn = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+
+function validRepeat(repeat) {
+  if (!repeat || typeof repeat !== 'object' || !REPEAT_TYPES.includes(repeat.type)) return false;
+  if (repeat.days !== undefined && !(Array.isArray(repeat.days) && repeat.days.length && repeat.days.every(d => isWholeIn(d, 0, 6)))) return false;
+  if (repeat.type === 'weekdays' && !repeat.days) return false;
+  if (repeat.type === 'custom' && !(isWholeIn(repeat.every, 1, 99) && ['day', 'week'].includes(repeat.unit))) return false;
+  if (repeat.day !== undefined && !isWholeIn(repeat.day, 1, 31)) return false;
+  if (repeat.until !== undefined && !(typeof repeat.until === 'string' && DATE_VALUE.test(repeat.until))) return false;
+  if (repeat.times !== undefined && !isWholeIn(repeat.times, 1, 999)) return false;
+  return true;
+}
+
+// The task's repeat, or null. Never without a date.
+function taskRepeat(task) {
+  return hasDate(task) && validRepeat(task.repeat) ? task.repeat : null;
+}
+
+// Dates as "YYYY-MM-DD", counted in UTC so clock changes never shift a day
+const dateUTC = date => new Date(`${date}T00:00:00Z`);
+const weekdayOf = date => dateUTC(date).getUTCDay();
+const daysInMonth = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+function addDaysTo(date, days) {
+  const d = dateUTC(date);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+// The date months later on the given day of the month, or the last day
+// of a shorter month (the 31st falls on 30 April and 28 or 29 February)
+function addMonthsTo(date, months, day) {
+  const [year, month] = date.split('-').map(Number);
+  const index = year * 12 + month - 1 + months;
+  const y = Math.floor(index / 12);
+  const m = index % 12 + 1;
+  return `${y}-${pad(m)}-${pad(Math.min(day, daysInMonth(y, m)))}`;
+}
+
+// The next day after date on one of the weekdays, in weeks every apart
+// (weeks start on Sunday)
+function nextWeekday(date, days, every = 1) {
+  const today = weekdayOf(date);
+  const sorted = [...days].sort((a, b) => a - b);
+  const later = sorted.find(d => d > today);
+  return later !== undefined ? addDaysTo(date, later - today) : addDaysTo(date, 7 * every - today + sorted[0]);
+}
+
+// One step of the repeat from a date
+function repeatStep(repeat, date) {
+  const day = repeat.day || Number(date.slice(8));
+  switch (repeat.type) {
+    case 'daily': return addDaysTo(date, 1);
+    case 'weekdays': return nextWeekday(date, repeat.days);
+    case 'weekly': return addDaysTo(date, 7);
+    case 'monthly': return addMonthsTo(date, 1, day);
+    case 'yearly': return addMonthsTo(date, 12, day);
+    default: return repeat.unit === 'day' ? addDaysTo(date, repeat.every)
+      : nextWeekday(date, repeat.days || [weekdayOf(date)], repeat.every);
+  }
+}
+
+// The next deadline ("YYYY-MM-DDTHH:mm") of a repeating task, or null
+// when the repeat has ended. An overdue task's next one comes after today,
+// so missed ones never pile up.
+function nextDeadline(task, now = new Date()) {
+  const repeat = taskRepeat(task);
+  if (!repeat || repeat.times === 1) return null;
+  const base = repeat.keep && DATE_VALUE.test(String(repeat.keep.datetime).slice(0, 10)) ? repeat.keep.datetime : task.datetime;
+  let after = task.datetime.slice(0, 10);
+  if (new Date(task.datetime) <= now) {
+    const today = toDateValue(now);
+    if (today > after) after = today;
+  }
+  let date = repeatStep(repeat, base.slice(0, 10));
+  for (let i = 0; date <= after && i < 40000; i++) date = repeatStep(repeat, date);
+  if (repeat.until && date > repeat.until) return null;
+  return toDatetimeValue(new Date(`${date}T${base.slice(11, 16)}`));
+}
+
+// The next task of a repeating one, or null: a new id, the same details
+// (or the kept ones) and reminder, one fewer left
+function nextRepeatTask(task, now = new Date()) {
+  const datetime = nextDeadline(task, now);
+  if (!datetime) return null;
+  const { keep, ...repeat } = task.repeat;
+  const from = keep || task;
+  if (repeat.times) repeat.times -= 1;
+  return {
+    id:        generateId(),
+    name:      from.name,
+    datetime,
+    label:     from.label,
+    priority:  from.priority,
+    completed: false,
+    reminder:  taskReminder(from),
+    repeat,
+  };
+}
+
+// The weekdays repeat in the current language: Sunday to Thursday in
+// Arabic, Monday to Friday in English
+const workWeek = () => currentLang === 'ar' ? [0, 1, 2, 3, 4] : [1, 2, 3, 4, 5];
+
+// A repeat from a type read from words (quick add, AI features)
+function repeatFromType(type, date) {
+  if (!REPEAT_TYPES.includes(type) || type === 'custom' || !date) return null;
+  if (type === 'weekdays') return { type, days: workWeek() };
+  if (type === 'monthly' || type === 'yearly') return { type, day: Number(date.slice(8)) };
+  return { type };
+}
+
+// "Every week", "Every 2 weeks on Mon, Wed" («كل أسبوعين: الاثنين، الأربعاء»)
+function repeatText(repeat) {
+  if (repeat.type !== 'custom') return t(`repeat.text.${repeat.type}`);
+  const text = t(`repeat.text.every.${repeat.unit}`, { count: repeat.every });
+  if (repeat.unit === 'day' || !repeat.days) return text;
+  const start = dateNames().weekStart;
+  const days = [...repeat.days].sort((a, b) => (a - start + 7) % 7 - (b - start + 7) % 7)
+    .map(d => dateNames().daysShort[d]).join(t('repeat.daySep'));
+  return t('repeat.text.onDays', { text, days });
+}
+
 // Random UUID, with a fallback where crypto.randomUUID is missing (old
 // browsers, plain http). Older tasks keep their numeric string ids.
 function generateId() {
@@ -109,6 +244,12 @@ function hasDate(task) {
 
 function isLocked(task) {
   return hasDate(task) && new Date(task.datetime) <= new Date();
+}
+
+// A locked task can't be ticked, except an open repeating one: ticking it
+// brings the next one, after today
+function tickLocked(task) {
+  return isLocked(task) && (task.completed || !taskRepeat(task));
 }
 
 // Overdue is derived, never stored: deadline passed and not completed.
@@ -230,7 +371,7 @@ taskListEl.addEventListener('animationend', (e) => {
 
 function renderTaskRow(task, related = false) {
   const row = document.createElement('div');
-  const locked = isLocked(task);
+  const locked = tickLocked(task);
   const overdue = isOverdue(task);
 
   row.className = 'task-row'
@@ -250,6 +391,10 @@ function renderTaskRow(task, related = false) {
   const reminder = hasDate(task) ? taskReminder(task) : null;
   const reminderTag = reminder === null ? '' : `<span class="task-reminder" title="${escapeHTML(t('reminder.title', { value: reminderText(reminder) }))}">
         <i data-lucide="bell" aria-hidden="true"></i><span class="sr-only">${escapeHTML(t('field.reminder'))}: </span>${escapeHTML(reminderText(reminder, true))}</span>`;
+  // A repeat icon and how often ("Every week")
+  const repeat = taskRepeat(task);
+  const repeatTag = !repeat ? '' : `<span class="task-repeat" title="${escapeHTML(t('repeat.title', { value: repeatText(repeat) }))}">
+        <i data-lucide="repeat" aria-hidden="true"></i><span class="sr-only">${escapeHTML(t('field.repeat'))}: </span>${escapeHTML(repeatText(repeat))}</span>`;
   row.innerHTML = `
     <div class="task-info">
       ${relatedHint}
@@ -263,6 +408,7 @@ function renderTaskRow(task, related = false) {
       </span>
       <span class="task-priority priority-${task.priority}" role="img" title="${priorityTitle}" aria-label="${priorityTitle}"><span></span><span></span><span></span></span>
       ${reminderTag}
+      ${repeatTag}
     </div>
     <input type="checkbox" class="task-checkbox${task.id === poppedId ? ' pop' : ''}" aria-label="${escapeHTML(t('task.markDone', { name: task.name }))}"
       ${task.completed ? 'checked' : ''} ${locked ? `disabled title="${t('task.locked')}"` : ''} />
@@ -565,6 +711,8 @@ function updateDeadlineSummary() {
   // Both fields empty: a task with no date, and so no reminder
   const noDate = formHasNoDate();
   setReminderEnabled(!noDate);
+  setRepeatEnabled(!noDate);
+  renderRepeat();
 
   ampmButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.period === period)));
   moveIndicator(ampmButtons[0].parentElement);
@@ -745,6 +893,202 @@ btnReminderOn.addEventListener('click', async () => {
 });
 
 prefReminder.addEventListener('change', () => localStorage.setItem('defaultReminder', prefReminder.value));
+
+// ── Repeat field ──
+// Never, the common repeats, or Custom: every N days or weeks, on chosen
+// weekdays. It can end on a date or after a number of times. The line
+// under it says how often and when the next one is due. Waits, like the
+// reminder, while the task has no date.
+
+const repeatGroup      = document.getElementById('repeat-group');
+const inputRepeat      = document.getElementById('input-repeat');
+const repeatCustom     = document.getElementById('repeat-custom');
+const inputRepeatEvery = document.getElementById('input-repeat-every');
+const inputRepeatUnit  = document.getElementById('input-repeat-unit');
+const repeatDaysEl     = document.getElementById('repeat-days');
+const repeatEnd        = document.getElementById('repeat-end');
+const inputRepeatEnd   = document.getElementById('input-repeat-end');
+const inputRepeatUntil = document.getElementById('input-repeat-until');
+const inputRepeatTimes = document.getElementById('input-repeat-times');
+const repeatSummary    = document.getElementById('repeat-summary');
+const repeatOff        = document.getElementById('repeat-off');
+const repeatError      = document.getElementById('repeat-error');
+const repeatAsk        = document.getElementById('repeat-ask');
+
+// Custom weekdays picked; a weekdays task keeps its own days (they don't
+// change with the language); a monthly 31st stays on the 31st while its
+// date is unchanged
+let repeatDays = new Set();
+let repeatKeptDays = null;
+let repeatAnchor = null;
+let repeatErrorText = null;
+let repeatAskCompleted;
+
+function renderRepeatOptions() {
+  const names = dateNames();
+  const days = repeatKeptDays || workWeek();
+  inputRepeat.querySelector('[value="weekdays"]').textContent = t('repeat.weekdays', { from: names.days[days[0]], to: names.days[days[days.length - 1]] });
+  [...inputRepeatUnit.options].forEach(option => { option.textContent = t(`repeat.unit.${option.value}`); });
+  inputRepeatUntil.placeholder = t('field.datePlaceholder', { example: formatDigits('17/10/2026') });
+  // Weekday chips in the week's order for the language
+  repeatDaysEl.replaceChildren(...[0, 1, 2, 3, 4, 5, 6].map(i => (i + names.weekStart) % 7).map(day => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip repeat-day';
+    chip.dataset.day = day;
+    chip.textContent = names.daysShort[day];
+    chip.title = names.days[day];
+    return chip;
+  }));
+  if (repeatErrorText) repeatError.textContent = repeatErrorText();
+  renderRepeat();
+}
+
+function setRepeatEnabled(on) {
+  repeatGroup.classList.toggle('off', !on);
+  repeatOff.hidden = on;
+  repeatGroup.querySelectorAll('select, input, .repeat-day').forEach(field => { field.disabled = !on; });
+}
+
+// Puts a repeat (or null) into the field, for a task due at datetime
+function setRepeatField(repeat, datetime = '') {
+  repeatKeptDays = repeat && repeat.type === 'weekdays' ? repeat.days : null;
+  inputRepeat.value = repeat ? repeat.type : 'none';
+  inputRepeatEvery.value = formatDigits(String(repeat && repeat.every || 1));
+  inputRepeatUnit.value = repeat && repeat.unit || 'week';
+  repeatDays = new Set(repeat && repeat.type === 'custom' && repeat.days || []);
+  inputRepeatEnd.value = repeat && repeat.until ? 'date' : repeat && repeat.times ? 'count' : 'never';
+  inputRepeatUntil.value = repeat && repeat.until ? toDateText(repeat.until) : '';
+  inputRepeatTimes.value = repeat && repeat.times ? formatDigits(String(repeat.times)) : '';
+  repeatAnchor = repeat && repeat.day && datetime ? { date: datetime.slice(0, 10), day: repeat.day } : null;
+  clearRepeatError();
+  renderRepeatOptions();
+}
+
+function clearRepeatError() {
+  [inputRepeatEvery, inputRepeatUntil, inputRepeatTimes].forEach(clearFieldError);
+  repeatErrorText = null;
+  repeatError.hidden = true;
+}
+
+// The field's repeat for a task due on date ("YYYY-MM-DD", or null for no
+// date): { value } (a repeat or null), or { error, field } for a number
+// or end date that needs fixing
+function readRepeat(date) {
+  const type = inputRepeat.value;
+  if (type === 'none' || !date) return { value: null };
+  let repeat = { type };
+  if (type === 'weekdays') repeat.days = repeatKeptDays || workWeek();
+  if (type === 'monthly' || type === 'yearly') {
+    repeat.day = repeatAnchor && repeatAnchor.date === date ? repeatAnchor.day : Number(date.slice(8));
+  }
+  if (type === 'custom') {
+    const text = normalizeDigits(inputRepeatEvery.value.trim());
+    const every = /^\d{1,2}$/.test(text) ? Number(text) : 0;
+    if (every < 1) return { error: () => t('repeat.invalidEvery'), field: inputRepeatEvery };
+    repeat.every = every;
+    repeat.unit = inputRepeatUnit.value;
+    if (repeat.unit === 'week' && repeatDays.size) repeat.days = [...repeatDays].sort((a, b) => a - b);
+  }
+  if (inputRepeatEnd.value === 'date') {
+    const until = parseDateText(inputRepeatUntil.value);
+    if (!until) return { error: () => t('repeat.pickUntil'), field: inputRepeatUntil };
+    if (until.error) return { error: until.error, field: inputRepeatUntil };
+    if (until.date < date) return { error: () => t('repeat.untilBefore'), field: inputRepeatUntil };
+    repeat.until = until.date;
+  } else if (inputRepeatEnd.value === 'count') {
+    const text = normalizeDigits(inputRepeatTimes.value.trim());
+    const times = /^\d{1,3}$/.test(text) ? Number(text) : 0;
+    if (times < 1) return { error: () => t('repeat.invalidTimes'), field: inputRepeatTimes };
+    repeat.times = times;
+  }
+  return { value: repeat };
+}
+
+// Shows the parts the choice needs, and the line saying how often it
+// repeats and when the next one is due
+function renderRepeat() {
+  const type = inputRepeat.value;
+  const custom = type === 'custom';
+  repeatCustom.hidden = !custom;
+  repeatDaysEl.hidden = !custom || inputRepeatUnit.value !== 'week';
+  repeatEnd.hidden = type === 'none';
+  inputRepeatUntil.hidden = inputRepeatEnd.value !== 'date';
+  inputRepeatTimes.hidden = inputRepeatEnd.value !== 'count';
+  repeatDaysEl.querySelectorAll('.repeat-day').forEach(chip => {
+    chip.setAttribute('aria-pressed', String(repeatDays.has(Number(chip.dataset.day))));
+  });
+
+  const dateResult = parseDateText(inputDate.value);
+  const timeResult = parseTime(inputTime.value);
+  const date = dateResult && dateResult.date;
+  const read = readRepeat(date || null);
+  if (!read.value || !timeResult) {
+    repeatSummary.textContent = '';
+    return;
+  }
+  const repeat = read.value;
+  let text = repeatText(repeat);
+  if (repeat.until) text = t('repeat.endsOn', { text, date: formatLongDate(dateUTCLocal(repeat.until)) });
+  if (repeat.times) text = t('repeat.timesLeft', { text, count: repeat.times });
+  const next = nextDeadline({ datetime: `${date}T${timeResult.time}`, repeat });
+  repeatSummary.textContent = next ? t('repeat.summaryNext', { text, date: formatDate(next) }) : t('repeat.summaryLast', { text });
+}
+
+// "YYYY-MM-DD" as a local Date at midnight, for formatLongDate
+const dateUTCLocal = date => new Date(`${date}T00:00`);
+
+function showRepeatError(result) {
+  repeatErrorText = result.error;
+  repeatError.textContent = result.error();
+  repeatError.hidden = false;
+  showFieldError(result.field);
+}
+
+inputRepeat.addEventListener('change', () => {
+  clearRepeatError();
+  renderRepeat();
+  if (inputRepeat.value === 'custom') inputRepeatEvery.focus();
+});
+
+inputRepeatEnd.addEventListener('change', () => {
+  clearRepeatError();
+  renderRepeat();
+  if (inputRepeatEnd.value === 'date') inputRepeatUntil.focus();
+  if (inputRepeatEnd.value === 'count') inputRepeatTimes.focus();
+});
+
+[inputRepeatEvery, inputRepeatUnit, inputRepeatUntil, inputRepeatTimes].forEach(field => {
+  field.addEventListener(field.tagName === 'SELECT' ? 'change' : 'input', () => {
+    clearRepeatError();
+    renderRepeat();
+  });
+});
+
+repeatDaysEl.addEventListener('click', (e) => {
+  const chip = e.target.closest('.repeat-day');
+  if (!chip) return;
+  const day = Number(chip.dataset.day);
+  if (repeatDays.has(day)) repeatDays.delete(day);
+  else repeatDays.add(day);
+  renderRepeat();
+});
+
+// Saving changes to a repeating task asks: this one only, or this and the
+// later ones. The question sits above the form's buttons.
+function askRepeatScope(completed) {
+  repeatAskCompleted = completed;
+  repeatAsk.hidden = false;
+  repeatAsk.scrollIntoView({ block: 'nearest' });
+  document.getElementById('btn-repeat-this').focus();
+}
+
+function hideRepeatAsk() {
+  repeatAsk.hidden = true;
+}
+
+document.getElementById('btn-repeat-this').addEventListener('click', () => saveTask(repeatAskCompleted, 'this'));
+document.getElementById('btn-repeat-future').addEventListener('click', () => saveTask(repeatAskCompleted, 'future'));
 
 // errorText is a function that returns the message in the current
 // language, so a visible error follows a language switch
@@ -1008,6 +1352,8 @@ function openModal(task = null) {
   inputPriority.value  = task ? task.priority : 'low';
   setDeadline(task ? task.datetime : defaultDeadline());
   setReminderField(task ? taskReminder(task) : defaultReminder());
+  setRepeatField(task ? taskRepeat(task) : null, task ? task.datetime : '');
+  hideRepeatAsk();
 
   updateQuickDateTitles();
   closeCalendar(false);
@@ -1130,7 +1476,7 @@ document.getElementById('btn-save').addEventListener('click', () => saveTask());
 // Checks and saves the form. completed (true or false) also sets the
 // task's done state, for the form's Complete button. Returns false when a
 // field needs fixing.
-function saveTask(completed) {
+function saveTask(completed, scope) {
   const name = inputName.value.trim();
   const dateResult = parseDateText(inputDate.value);
   const timeResult = parseTime(inputTime.value);
@@ -1172,6 +1518,14 @@ function saveTask(completed) {
     return false;
   }
 
+  const repeatResult = readRepeat(datetime ? datetime.slice(0, 10) : null);
+  if (repeatResult.error) {
+    showRepeatError(repeatResult);
+    return false;
+  }
+  clearRepeatError();
+  let repeat = repeatResult.value;
+
   const label = inputLabel.value === 'other'
     ? (inputCustomLabel.value.trim() || 'other')
     : inputLabel.value;
@@ -1187,6 +1541,23 @@ function saveTask(completed) {
   };
 
   const existing = editingId ? tasks.find(t => t.id === editingId) : null;
+
+  // Changed details of an open repeating task: this one only (the later
+  // ones go back to the kept details), or this and the later ones
+  const series = existing && !existing.completed ? taskRepeat(existing) : null;
+  if (series && repeat && scope === undefined && repeatDetailsChanged(existing, taskData)) {
+    askRepeatScope(completed);
+    return false;
+  }
+  if (series && repeat && scope === 'this') {
+    repeat = { ...repeat, keep: series.keep || repeatKeep(existing) };
+    if (series.day) repeat.day = series.day;
+  } else if (series && repeat && series.keep && scope !== 'future') {
+    // Nothing kept changed: the later ones still go back to what was kept
+    repeat = { ...repeat, keep: series.keep };
+  }
+  if (repeat) taskData.repeat = repeat;
+
   // A new deadline or reminder means a new reminder
   const changed = !existing || existing.datetime !== datetime || taskReminder(existing) !== reminder.value;
   if (existing && changed) clearNotified(editingId);
@@ -1194,10 +1565,11 @@ function saveTask(completed) {
   const due = new Date(datetime).getTime();
   const passed = changed && reminder.value !== null && due > Date.now() && due - reminder.value * 60000 <= Date.now();
 
+  // Complete saves the edit first, then ticks it the way the checkbox does
+  const was = existing ? existing.completed : false;
+  const completing = completed === true && !was;
   if (editingId) {
-    const was = existing ? existing.completed : false;
-    taskData.completed = completed ?? was;
-    if (taskData.completed && !was) poppedId = taskData.id;
+    taskData.completed = completing ? false : completed ?? was;
     tasks = tasks.map(t => t.id === editingId ? taskData : t);
   } else {
     tasks.push(taskData);
@@ -1207,9 +1579,20 @@ function saveTask(completed) {
   applyFilterAndSearch();
   closeModal();
   checkNotifications();
-  if (completed === true) showCompletedToast([taskData.id]);
+  if (completing) completeTasks([taskData.id]);
   else if (passed && notificationState() === 'on') showToast(() => t('toast.reminderPassed'));
   return true;
+}
+
+// What "This task only" keeps for the later ones, and whether the form
+// changed any of it
+function repeatKeep(task) {
+  return { name: task.name, datetime: task.datetime, label: task.label, priority: task.priority, reminder: taskReminder(task) };
+}
+
+function repeatDetailsChanged(task, data) {
+  const kept = repeatKeep(task);
+  return Object.keys(kept).some(key => kept[key] !== data[key]);
 }
 
 // ─── QUICK ADD ───────────────────────────────────────
@@ -1232,6 +1615,34 @@ const QUICK_TIME_12 = new RegExp(`(^|\\s)${QUICK_AT}(\\d{1,2})(?:[:.](\\d{2}))?\
 const QUICK_TIME_24 = new RegExp(`(^|\\s)${QUICK_AT}([01]?\\d|2[0-3]):([0-5]\\d)${QUICK_END}`, 'i');
 const QUICK_TOMORROW = /^(tomorrow|tmrw|بكر|غد)/i;
 const QUICK_AM = /^(am|a\.m\.|ص)/i;
+// Repeats: every day, every week, every Monday, كل يوم، كل أسبوع، كل خميس
+const QUICK_WEEKDAYS = [
+  ['sunday', 'الأحد|الاحد|أحد|احد'],
+  ['monday', 'الاثنين|الإثنين|اثنين|إثنين|الاتنين|اتنين'],
+  ['tuesday', 'الثلاثاء|الثلاثا|ثلاثاء|ثلاثا'],
+  ['wednesday', 'الأربعاء|الاربعاء|أربعاء|اربعاء|الأربعا|الاربعا'],
+  ['thursday', 'الخميس|خميس'],
+  ['friday', 'الجمعة|الجمعه|جمعة|جمعه'],
+  ['saturday', 'السبت|سبت'],
+];
+const QUICK_EVERY_DAY = new RegExp(`(^|\\s)(?:every\\s+(${QUICK_WEEKDAYS.map(([en]) => en).join('|')})s?|كل\\s+(?:يوم\\s+)?(${QUICK_WEEKDAYS.map(([, ar]) => ar).join('|')}))${QUICK_END}`, 'i');
+const QUICK_REPEATS = [
+  ['weekdays', '(?:every\\s+weekday|on\\s+weekdays|weekdays|أيام\\s+الدوام|ايام\\s+الدوام|أيام\\s+العمل|ايام\\s+العمل)'],
+  ['daily', '(?:every\\s*day|daily|كل\\s+يوم|يوميًا|يومياً|يوميا)'],
+  ['weekly', '(?:every\\s+week|weekly|كل\\s+(?:أسبوع|اسبوع|إسبوع)|أسبوعيًا|أسبوعياً|أسبوعيا|اسبوعيا)'],
+  ['monthly', '(?:every\\s+month|monthly|كل\\s+شهر|شهريًا|شهرياً|شهريا)'],
+  ['yearly', '(?:every\\s+year|yearly|annually|كل\\s+(?:سنة|سنه|عام)|سنويًا|سنوياً|سنويا)'],
+].map(([type, words]) => [type, new RegExp(`(^|\\s)${words}${QUICK_END}`, 'i')]);
+
+// The first date from today on a weekday (0-6), today only if the time
+// is still ahead
+function quickWeekdayDate(day, time) {
+  const now = new Date();
+  const today = toDateValue(now);
+  const ahead = !time || toDatetimeValue(now).slice(11) < time;
+  const gap = (day - now.getDay() + 7) % 7;
+  return addDaysTo(today, gap === 0 && !ahead ? 7 : gap);
+}
 
 // { name, date: "YYYY-MM-DD" or null, time: "HH:MM" or null }. Digits are
 // read as 0-9 but the name keeps the words exactly as typed.
@@ -1261,6 +1672,27 @@ function parseQuickText(text) {
     }
   }
 
+  // A repeat; every Monday also sets the day
+  let repeat = null;
+  let weekday = null;
+  const everyDay = plain.match(QUICK_EVERY_DAY);
+  if (everyDay) {
+    repeat = 'weekly';
+    weekday = everyDay[2]
+      ? QUICK_WEEKDAYS.findIndex(([en]) => en === everyDay[2].toLowerCase())
+      : QUICK_WEEKDAYS.findIndex(([, ar]) => ar.split('|').includes(everyDay[3]));
+    cut.push([everyDay.index + everyDay[1].length, everyDay.index + everyDay[0].length]);
+  } else {
+    for (const [type, pattern] of QUICK_REPEATS) {
+      const found = plain.match(pattern);
+      if (!found) continue;
+      repeat = type;
+      cut.push([found.index + found[1].length, found.index + found[0].length]);
+      break;
+    }
+  }
+  if (weekday !== null && weekday >= 0 && !date) date = quickWeekdayDate(weekday, time);
+
   // The same characters come out of the words as typed (digits map one to one)
   let name = text;
   cut.sort((a, b) => b[0] - a[0]).forEach(([from, to]) => {
@@ -1268,7 +1700,7 @@ function parseQuickText(text) {
   });
   name = name.replace(/\s+/g, ' ').trim()
     .replace(/\s+(at|on|by|في|يوم)$/i, '').replace(/^[\s,.،-]+|[\s,.،-]+$/g, '');
-  return { name: name || text.trim(), date, time };
+  return { name: name || text.trim(), date, time, repeat };
 }
 
 // The task's datetime from a read date and time, or '' for no date. A
@@ -1287,7 +1719,9 @@ function quickDeadline(date, time) {
 // Adds a task read from words: { name, date, time } and, from AI
 // features, label, priority and reminder
 function addQuickTask(fields) {
-  const datetime = quickDeadline(fields.date, fields.time);
+  // A repeat needs a date: today, if the words gave none
+  const repeatType = REPEAT_TYPES.includes(fields.repeat) ? fields.repeat : null;
+  const datetime = quickDeadline(fields.date || (repeatType && !fields.time ? quickDate('today') : null), fields.time);
   const reminder = !datetime ? null
     : fields.reminder !== undefined && validReminder(fields.reminder) ? fields.reminder : defaultReminder();
   // Same fields, in the same order, as the form saves
@@ -1300,27 +1734,35 @@ function addQuickTask(fields) {
     completed: false,
     reminder,
   };
+  const repeat = datetime && repeatFromType(repeatType, datetime.slice(0, 10));
+  if (repeat) task.repeat = repeat;
   tasks.push(task);
   saveTasks();
   applyFilterAndSearch();
   checkNotifications();
-  showToast(() => datetime ? t('toast.added', { date: formatDate(datetime) }) : t('toast.addedNoDate'),
+  showToast(() => !datetime ? t('toast.addedNoDate')
+    : repeat ? t('toast.addedRepeat', { date: formatDate(datetime), repeat: repeatText(repeat) })
+    : t('toast.added', { date: formatDate(datetime) }),
     'toast.undo', () => removeAddedTask(task.id),
     { key: 'task.edit', run: () => openTask(task.id) });
   return task;
 }
 
 // Undo for a task just added: it fades out, with no toast of its own
-function removeAddedTask(id) {
-  if (!tasks.some(task => task.id === id)) return;
+function removeAddedTask(ids) {
+  const set = new Set([ids].flat());
+  if (!tasks.some(task => set.has(task.id))) return;
   const before = listPositions();
-  fadeOutRows(new Set([id]));
-  tasks = tasks.filter(task => task.id !== id);
-  selectedIds.delete(id);
+  fadeOutRows(set);
+  tasks = tasks.filter(task => !set.has(task.id));
+  set.forEach(id => {
+    selectedIds.delete(id);
+    seenIds.delete(id);
+    clearNotified(id);
+  });
   saveTasks();
   applyFilterAndSearch();
   slideIntoPlace(before);
-  seenIds.delete(id);
 }
 
 const aiTurnedOn = () => localStorage.getItem('ai') === 'on';
@@ -1337,6 +1779,8 @@ async function quickAdd() {
   // Words typed meanwhile stay in the bar
   if (quickInput.value.trim() === text) quickInput.value = '';
   renderQuickBar();
+  // The local reading also finds repeat words the answer left out
+  if (fields && !fields.repeat) fields.repeat = parseQuickText(text).repeat || undefined;
   addQuickTask(fields || parseQuickText(text));
 }
 
@@ -1364,7 +1808,8 @@ quickMore.addEventListener('click', () => {
   if (!text) return;
   const fields = parseQuickText(text);
   inputName.value = fields.name;
-  if (fields.date || fields.time) setDeadline(quickDeadline(fields.date, fields.time));
+  if (fields.date || fields.time || fields.repeat) setDeadline(quickDeadline(fields.date || (fields.repeat && !fields.time ? quickDate('today') : null), fields.time));
+  if (fields.repeat) setRepeatField(repeatFromType(fields.repeat, parseDateText(inputDate.value)?.date));
   quickInput.value = '';
   renderQuickBar();
 });
@@ -1433,7 +1878,7 @@ function openTask(id) {
 
 // Only open tasks whose deadline is still ahead can be ticked
 function canComplete(task) {
-  return !task.completed && !isLocked(task);
+  return !task.completed && !tickLocked(task);
 }
 
 function toggleSelected(row) {
@@ -1523,12 +1968,14 @@ taskListEl.addEventListener('contextmenu', (e) => {
 taskListEl.addEventListener('change', (e) => {
   if (!e.target.classList.contains('task-checkbox')) return;
   const id = e.target.closest('.task-row').dataset.id;
-  const isChecked = e.target.checked;
-  poppedId = isChecked ? id : null;
-  tasks = tasks.map(t => t.id === id ? { ...t, completed: isChecked } : t);
-  saveTasks();
-  applyFilterAndSearch();
-  if (isChecked) showCompletedToast([id]);
+  if (e.target.checked) {
+    completeTasks([id]);
+  } else {
+    poppedId = null;
+    tasks = tasks.map(t => t.id === id ? { ...t, completed: false } : t);
+    saveTasks();
+    applyFilterAndSearch();
+  }
   // The redrawn card's box keeps keyboard focus
   rowFor(id)?.querySelector('.task-checkbox').focus({ preventScroll: true });
 });
@@ -1570,21 +2017,37 @@ btnSelectDelete.addEventListener('click', () => {
 });
 
 // Ticks tasks, with Undo in the toast
+// A repeating task stays in history, done and without its repeat, and the
+// next one comes right after it with the repeat. Undo puts each task back
+// as it was and takes the new ones away.
 function completeTasks(ids) {
   const set = new Set(ids);
-  tasks = tasks.map(t => set.has(t.id) ? { ...t, completed: true } : t);
+  const before = new Map();
+  const added = [];
+  tasks = tasks.flatMap(task => {
+    if (!set.has(task.id) || task.completed) return [task];
+    before.set(task.id, task);
+    const next = nextRepeatTask(task);
+    if (!next) return [{ ...task, completed: true }];
+    added.push(next);
+    const { repeat, ...done } = task;
+    return [{ ...done, completed: true }, next];
+  });
   if (ids.length === 1) poppedId = ids[0];
   saveTasks();
   applyFilterAndSearch();
-  showCompletedToast(ids);
+  checkNotifications();
+  showCompletedToast(ids, before, added);
 }
 
-function showCompletedToast(ids) {
+function showCompletedToast(ids, before, added = []) {
   const count = ids.length;
-  showToast(() => t('toast.completed', { count }), 'toast.undo', () => {
-    const set = new Set(ids);
-    tasks = tasks.map(t => set.has(t.id) ? { ...t, completed: false } : t);
+  const next = added.length === 1 && count === 1 ? added[0] : null;
+  showToast(() => next ? t('toast.completedNext', { date: formatDate(next.datetime) }) : t('toast.completed', { count }), 'toast.undo', () => {
+    if (added.length) removeAddedTask(added.map(task => task.id));
+    tasks = tasks.map(t => before.get(t.id) || t);
     saveTasks();
+    updateOverdueTasks();
     applyFilterAndSearch();
   });
 }
@@ -1656,8 +2119,8 @@ function renderTaskMenu() {
   if (!task) return;
   const complete = taskMenu.querySelector('[data-action="complete"]');
   complete.querySelector('span').textContent = t(task.completed ? 'task.notDone' : 'task.complete');
-  complete.disabled = isLocked(task);
-  complete.title = isLocked(task) ? t('task.locked') : '';
+  complete.disabled = tickLocked(task);
+  complete.title = tickLocked(task) ? t('task.locked') : '';
 }
 
 // Under the ... button, or above it near the bottom of the screen, lined
@@ -1751,8 +2214,8 @@ function renderModalActions() {
   modalTaskActions.hidden = !task;
   if (!task) return;
   btnModalComplete.querySelector('span').textContent = t(editingCompleted ? 'task.notDone' : 'task.complete');
-  btnModalComplete.disabled = isLocked(task);
-  btnModalComplete.title = isLocked(task) ? t('task.locked') : '';
+  btnModalComplete.disabled = tickLocked(task);
+  btnModalComplete.title = tickLocked(task) ? t('task.locked') : '';
 }
 
 // Saves what was typed too, so nothing is lost
@@ -2256,8 +2719,11 @@ document.getElementById('btn-export').addEventListener('click', () => {
       t('report.priority', { value: priorityName(task.priority) }),
       t('report.status', { value: getStatus(task) }),
       t('report.reminder', { value: reminderText(taskReminder(task)) }),
-      '',
     );
+    // Only repeating tasks get a repeat line
+    const repeat = taskRepeat(task);
+    if (repeat) lines.push(t('report.repeat', { value: repeatText(repeat) }));
+    lines.push('');
   });
 
   // A right-to-left mark at the start of each Arabic line makes Notepad and
@@ -2404,6 +2870,7 @@ function applyLanguage() {
   }
   modalTitle.textContent = t(editingId ? 'modal.edit' : 'modal.add');
   renderReminderOptions();
+  renderRepeatOptions();
   updateQuickDateTitles();
   updateDeadlineSummary();
   if (deadlineErrorText) deadlineError.textContent = deadlineErrorText();

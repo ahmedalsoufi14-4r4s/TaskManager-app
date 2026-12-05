@@ -356,6 +356,47 @@
             <p class="deadline-note deadline-error" id="reminder-error" role="alert" data-i18n="reminder.invalid" hidden></p>
           </div>
 
+          <!-- REPEAT: how often the task comes back, and when that ends -->
+          <div class="form-group repeat-group" id="repeat-group">
+            <label for="input-repeat" data-i18n="field.repeat"></label>
+            <select id="input-repeat" aria-describedby="repeat-summary repeat-off">
+              <option value="none" data-i18n="repeat.never"></option>
+              <option value="daily" data-i18n="repeat.daily"></option>
+              <option value="weekdays"></option>
+              <option value="weekly" data-i18n="repeat.weekly"></option>
+              <option value="monthly" data-i18n="repeat.monthly"></option>
+              <option value="yearly" data-i18n="repeat.yearly"></option>
+              <option value="custom" data-i18n="repeat.custom"></option>
+            </select>
+            <div class="repeat-custom" id="repeat-custom" hidden>
+              <span class="repeat-every" id="repeat-every-label" data-i18n="repeat.every"></span>
+              <input type="text" class="ltr-input" id="input-repeat-every" dir="ltr" inputmode="numeric" maxlength="2" autocomplete="off"
+                aria-labelledby="repeat-every-label" aria-describedby="repeat-error" />
+              <select id="input-repeat-unit" data-i18n-aria-label="repeat.unitLabel">
+                <option value="day"></option>
+                <option value="week"></option>
+              </select>
+              <div class="quick-picks repeat-days" id="repeat-days" role="group" data-i18n-aria-label="repeat.onDaysLabel"></div>
+            </div>
+            <div class="repeat-end" id="repeat-end" hidden>
+              <label for="input-repeat-end" data-i18n="repeat.ends"></label>
+              <div class="repeat-end-row">
+                <select id="input-repeat-end">
+                  <option value="never" data-i18n="repeat.endNever"></option>
+                  <option value="date" data-i18n="repeat.endDate"></option>
+                  <option value="count" data-i18n="repeat.endCount"></option>
+                </select>
+                <input type="text" class="ltr-input" id="input-repeat-until" dir="ltr" inputmode="numeric" maxlength="10" autocomplete="off"
+                  data-i18n-aria-label="repeat.untilLabel" aria-describedby="repeat-error" hidden />
+                <input type="text" class="ltr-input" id="input-repeat-times" dir="ltr" inputmode="numeric" maxlength="3" autocomplete="off"
+                  data-i18n-aria-label="repeat.timesLabel" aria-describedby="repeat-error" hidden />
+              </div>
+            </div>
+            <p class="reminder-phrase" id="repeat-summary" aria-live="polite"></p>
+            <p class="deadline-note" id="repeat-off" data-i18n="repeat.needsDate" hidden></p>
+            <p class="deadline-note deadline-error" id="repeat-error" role="alert" hidden></p>
+          </div>
+
           <div class="form-group">
             <label for="input-label" data-i18n="field.label"></label>
             <select id="input-label">
@@ -387,6 +428,15 @@
         <div class="modal-task-actions" id="modal-task-actions" hidden>
           <button type="button" class="btn-secondary modal-action" id="btn-modal-complete"><i data-lucide="square-check-big" aria-hidden="true"></i><span></span></button>
           <button type="button" class="btn-secondary modal-action" id="btn-modal-delete"><i data-lucide="trash-2" aria-hidden="true"></i><span data-i18n="task.delete"></span></button>
+        </div>
+
+        <!-- Saving changes to a repeating task: this one, or the later ones too -->
+        <div class="repeat-ask" id="repeat-ask" role="group" aria-labelledby="repeat-ask-text" hidden>
+          <p class="repeat-ask-text" id="repeat-ask-text"><i data-lucide="repeat" aria-hidden="true"></i><span data-i18n="repeat.ask"></span></p>
+          <div class="repeat-ask-buttons">
+            <button type="button" class="btn-secondary" id="btn-repeat-this" data-i18n="repeat.thisOnly"></button>
+            <button type="button" class="btn-main" id="btn-repeat-future" data-i18n="repeat.thisAndFuture"></button>
+          </div>
         </div>
 
         <div class="modal-footer">

@@ -1284,9 +1284,11 @@ html[lang="ar"] .welcome-text {
   color: var(--text);
 }
 
-/* No date: the reminder fields wait, dashed and muted */
+/* No date: the reminder and repeat fields wait, dashed and muted */
 .reminder-group.off select,
-.reminder-group.off input {
+.reminder-group.off input,
+.repeat-group.off select,
+.repeat-group.off input {
   border-style: dashed;
   color: var(--muted);
   background-color: var(--canvas);
@@ -1300,6 +1302,131 @@ html[lang="ar"] .welcome-text {
 
 .reminder-phrase:empty {
   display: none;
+}
+
+/* Repeat field: Custom is "Every [2] [weeks]" and weekday chips; Ends is
+   a choice with a date or a number of times beside it */
+.repeat-custom {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  animation: drop-in 0.25s ease-out;
+}
+
+.repeat-every {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.repeat-custom input {
+  width: 64px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.repeat-custom select {
+  flex: 1;
+  min-width: 0;
+}
+
+.repeat-days {
+  flex-basis: 100%;
+}
+
+.repeat-days .repeat-day {
+  flex: 0 0 auto;
+  min-width: 44px;
+  padding: 0 10px;
+}
+
+.repeat-end {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: drop-in 0.25s ease-out;
+}
+
+.repeat-end-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.repeat-end-row select {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.repeat-end-row input {
+  flex: 0 0 132px;
+  min-width: 0;
+  text-align: center;
+}
+
+.repeat-end-row #input-repeat-times {
+  flex-basis: 76px;
+}
+
+.repeat-group.off .repeat-custom,
+.repeat-group.off .repeat-end,
+.repeat-group.off .reminder-phrase {
+  display: none;
+}
+
+.repeat-day:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  color: var(--muted);
+  transform: none;
+  box-shadow: none;
+}
+
+/* Saving a repeating task: this one only, or this and the later ones */
+.repeat-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 12px;
+  border-inline-start: 3px solid var(--main-tint);
+  background-color: var(--main-soft);
+  animation: drop-in 0.25s ease-out;
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.repeat-ask:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.repeat-ask-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.repeat-ask-text svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--main-tint);
+}
+
+.repeat-ask-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.repeat-ask-buttons button {
+  flex: 1 1 140px;
+  min-height: 44px;
 }
 
 /* Notifications off: the note and a button to turn them on */
@@ -1810,6 +1937,34 @@ html[lang="ar"] .welcome-text {
 
 .task-row:hover .task-reminder svg {
   animation: ring 0.6s ease-out;
+}
+
+/* Repeat: a small repeat icon and how often. It turns when the card is
+   hovered. */
+.task-repeat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.task-repeat svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--main-tint);
+}
+
+.task-row:hover .task-repeat svg {
+  animation: repeat-turn 0.6s ease-out;
+}
+
+@keyframes repeat-turn {
+  to { transform: rotate(180deg); }
 }
 
 .task-row.completed .task-reminder svg {
