@@ -265,6 +265,26 @@
             <input type="text" id="input-name" dir="auto" data-i18n-placeholder="field.namePlaceholder" />
           </div>
 
+          <!-- CHECKLIST: items inside the task. Enter adds one; the handle moves it (drag, or the arrow keys). -->
+          <div class="checklist-group" id="checklist-group" role="group" aria-labelledby="checklist-label">
+            <div class="checklist-head">
+              <span class="checklist-label" id="checklist-label" data-i18n="field.checklist"></span>
+              <span class="checklist-count" id="checklist-count" aria-live="polite"></span>
+            </div>
+            <ul class="check-edit" id="checklist-items"></ul>
+            <div class="check-add-row">
+              <div class="form-group">
+                <input type="text" id="input-checklist" dir="auto" maxlength="200" autocomplete="off"
+                  data-i18n-placeholder="checklist.placeholder" data-i18n-aria-label="checklist.add" aria-describedby="checklist-error" />
+              </div>
+              <button type="button" class="btn-secondary check-add-btn" id="btn-checklist-add" data-i18n-title="checklist.add" data-i18n-aria-label="checklist.add">
+                <i data-lucide="plus" aria-hidden="true"></i>
+              </button>
+            </div>
+            <p class="deadline-note deadline-error" id="checklist-error" role="alert" hidden></p>
+            <p class="sr-only" id="checklist-status" role="status"></p>
+          </div>
+
           <!-- DEADLINE: DD/MM/YYYY date with calendar, 12-hour time with AM/PM, quick picks -->
           <fieldset class="form-group deadline">
             <legend data-i18n="field.deadlineOptional"></legend>

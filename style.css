@@ -885,6 +885,170 @@ html[lang="ar"] .welcome-text {
   display: none;
 }
 
+/* ── Checklist field ──
+   Rows of handle, box, text and delete; the add field and its button sit
+   under them. The text fields are ordinary form fields. */
+.checklist-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.checklist-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.checklist-label {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.checklist-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--main-tint);
+}
+
+.check-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-edit:empty {
+  display: none;
+}
+
+.check-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--surface);
+  border-radius: var(--radius);
+  transition: box-shadow 0.2s ease-out, outline-color 0.2s ease-out;
+}
+
+.check-row.added {
+  animation: rise-in 0.25s ease-out;
+}
+
+.check-row .sub-check {
+  margin-inline: 3px;
+}
+
+.check-row .form-group {
+  flex: 1;
+  min-width: 0;
+}
+
+.check-row .form-group input {
+  min-height: 44px;
+  padding-block: 6px;
+}
+
+.check-row .sub-check:checked ~ .form-group .check-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* The row being dragged lifts and is outlined; the list keeps the grab cursor */
+.check-row.dragging {
+  z-index: 1;
+  outline: 2px solid var(--main-tint);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-md);
+}
+
+.check-edit.sorting,
+.check-edit.sorting * {
+  cursor: grabbing;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.check-grip,
+.check-del {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  padding: 0;
+  background-color: transparent;
+  border: none;
+  border-radius: 12px;
+  color: var(--main-tint);
+  cursor: pointer;
+  transition: background-color 0.2s ease-out, transform 0.2s ease-out;
+}
+
+.check-grip {
+  cursor: grab;
+  touch-action: none;
+}
+
+.check-grip svg,
+.check-del svg,
+.check-add-btn svg {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.25s ease-out;
+}
+
+.check-grip:hover,
+.check-del:hover {
+  background-color: var(--hover-tint);
+}
+
+.check-grip:hover svg {
+  transform: scale(1.15);
+}
+
+.check-del:hover svg,
+.check-add-btn:hover svg {
+  transform: rotate(90deg);
+}
+
+.check-grip:active,
+.check-del:active {
+  background-color: var(--press-tint);
+  transform: scale(0.92);
+  transition-duration: 0.1s;
+}
+
+.check-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.check-add-row .form-group {
+  flex: 1;
+  min-width: 0;
+}
+
+/* An empty field takes the page's direction (dir="auto" has no text to read), so the hint starts on the start side */
+#input-checklist:placeholder-shown {
+  direction: inherit;
+}
+
+/* (under .check-add-row so the phone rule that makes buttons full width doesn't win) */
+.check-add-row .check-add-btn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
 /* ── Deadline input ── */
 .deadline {
   border: none;
@@ -1587,9 +1751,10 @@ html[lang="ar"] .welcome-text {
 .task-row {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 0 14px;
   background-color: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -1614,6 +1779,12 @@ html[lang="ar"] .welcome-text {
   transform: scale(0.985);
   box-shadow: var(--shadow-sm);
   transition-duration: 0.1s;
+}
+
+/* Pressing the checklist chip or an item doesn't squeeze the card */
+.task-row:has(.task-sub:active, .sub-panel:active) {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
 }
 
 /* Keyboard focus on the card's checkbox lights up the whole card */
@@ -1969,6 +2140,232 @@ html[lang="ar"] .welcome-text {
 
 .task-row.completed .task-reminder svg {
   color: var(--muted);
+}
+
+/* ── Card checklist ──
+   A chip with the progress opens the items under the card. The ::after
+   widens its tap target to 44px. */
+.task-sub {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 3px 8px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--main-tint);
+  background-color: var(--main-soft);
+  border: 1px solid var(--hover-tint);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out, border-color 0.2s ease-out, background-color 0.2s ease-out;
+}
+
+/* One more chip on the line: it wraps rather than cutting the name short */
+.task-info:has(.task-sub) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.task-sub::after {
+  content: '';
+  position: absolute;
+  inset: -11px -6px;
+}
+
+.task-sub svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  transition: transform 0.25s ease-out;
+}
+
+.task-sub:hover {
+  border-color: var(--main-tint);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.task-sub:hover svg:first-child {
+  transform: scale(1.15) rotate(calc(-8deg * var(--dir)));
+}
+
+.task-sub:active {
+  transform: scale(0.96);
+  box-shadow: none;
+  transition-duration: 0.1s;
+}
+
+.task-sub[aria-expanded="true"] .task-sub-arrow {
+  transform: rotate(180deg);
+}
+
+.task-sub-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.task-sub-bar {
+  width: 34px;
+  height: 5px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--main-tint) 22%, transparent);
+  overflow: hidden;
+}
+
+/* The fill grows from the start side, so it mirrors in Arabic */
+.task-sub-bar span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--main-tint);
+  transform: scaleX(var(--done, 0));
+  transform-origin: calc(50% - 50% * var(--dir)) 50%;
+  transition: transform 0.35s ease-out;
+}
+
+.task-row.completed .task-sub {
+  color: var(--muted);
+  background-color: var(--canvas);
+  border-color: var(--line);
+}
+
+.task-row.completed .task-sub-bar {
+  background-color: var(--line);
+}
+
+.task-row.completed .task-sub-bar span {
+  background-color: var(--muted);
+}
+
+/* The items: a panel on its own line that opens by growing its height */
+.sub-panel {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  margin-top: calc(-1 * var(--row-gap, 0px));
+  transition: grid-template-rows 0.2s ease-in, margin-top 0.2s ease-in, visibility 0s 0.2s;
+}
+
+.sub-panel.open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  margin-top: 0;
+  transition: grid-template-rows 0.3s ease-out, margin-top 0.3s ease-out, visibility 0s;
+}
+
+.sub-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sub-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.sub-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color 0.2s ease-out;
+}
+
+.sub-item:hover {
+  background-color: var(--hover-tint);
+}
+
+.sub-item:active {
+  background-color: var(--press-tint);
+}
+
+.sub-text {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Done items: muted and struck through, no opacity on the text */
+.sub-item.done .sub-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* Checkbox in the main colour (also the form's). ::before is the tick,
+   ::after widens the tap target. */
+.sub-check {
+  appearance: none;
+  position: relative;
+  display: grid;
+  place-content: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex-shrink: 0;
+  background-color: var(--surface);
+  border: 2px solid var(--main-tint);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 0.2s ease-out, transform 0.15s ease-out;
+}
+
+.sub-check::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background-color: var(--surface);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  transform: scale(0);
+  transition: transform 0.2s ease-out;
+}
+
+.sub-check::after {
+  content: '';
+  position: absolute;
+  inset: -11px;
+}
+
+.sub-check:hover,
+.sub-item:hover .sub-check {
+  background-color: var(--main-soft);
+  transform: scale(1.08);
+}
+
+.sub-check:active {
+  transform: scale(0.9);
+}
+
+.sub-check:checked,
+.sub-check:checked:hover,
+.sub-item:hover .sub-check:checked {
+  background-color: var(--main-tint);
+}
+
+.sub-check:checked::before {
+  transform: scale(1);
+}
+
+.sub-check.pop {
+  animation: pop 0.3s ease-out;
+}
+
+.task-row.completed .sub-check {
+  border-color: var(--muted);
+}
+
+.task-row.completed .sub-check:checked {
+  background-color: var(--muted);
 }
 
 @keyframes ring {
@@ -3674,9 +4071,11 @@ kbd {
   /* The checkbox sits in the top end corner and the ... button in the
      bottom one, so cards stay short */
   .task-row {
+    --row-gap: 10px;
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
-    gap: 10px;
+    gap: var(--row-gap);
     min-height: 100px;
     padding: 14px;
     padding-inline-end: 56px;

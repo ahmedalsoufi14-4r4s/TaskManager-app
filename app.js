@@ -157,6 +157,7 @@ function nextRepeatTask(task, now = new Date()) {
   const { keep, ...repeat } = task.repeat;
   const from = keep || task;
   if (repeat.times) repeat.times -= 1;
+  const items = taskChecklist(task);
   return {
     id:        generateId(),
     name:      from.name,
@@ -166,6 +167,8 @@ function nextRepeatTask(task, now = new Date()) {
     completed: false,
     reminder:  taskReminder(from),
     repeat,
+    // The same items, unticked
+    ...(items.length ? { checklist: items.map(item => ({ ...item, done: false })) } : {}),
   };
 }
 
@@ -192,6 +195,23 @@ function repeatText(repeat) {
   return t('repeat.text.onDays', { text, days });
 }
 
+// Checklist: items inside a task, one optional field,
+//   checklist: [{ text: "Buy milk", done: false }, ...]
+// Tasks and backups without it have no items, and anything it holds that
+// can't be read as an item is left out.
+const MAX_CHECKLIST = 50;
+const MAX_ITEM_LENGTH = 200;
+
+function taskChecklist(task) {
+  if (!Array.isArray(task.checklist)) return [];
+  return task.checklist
+    .filter(item => item && typeof item.text === 'string' && item.text.trim())
+    .slice(0, MAX_CHECKLIST)
+    .map(item => ({ text: item.text.trim().slice(0, MAX_ITEM_LENGTH), done: item.done === true }));
+}
+
+const checklistDone = items => items.length > 0 && items.every(item => item.done);
+
 // Random UUID, with a fallback where crypto.randomUUID is missing (old
 // browsers, plain http). Older tasks keep their numeric string ids.
 function generateId() {
@@ -209,6 +229,8 @@ const taskListEl = document.getElementById('task-list');
 const emptyStateEl = document.getElementById('empty-state');
 
 let selectedIds = new Set();
+// Cards whose checklist is open (kept while the list redraws)
+const openChecklists = new Set();
 // Select mode: a tap on a card selects it instead of opening it
 let selecting = false;
 let currentSort = localStorage.getItem('sort') || 'deadline';
@@ -395,6 +417,8 @@ function renderTaskRow(task, related = false) {
   const repeat = taskRepeat(task);
   const repeatTag = !repeat ? '' : `<span class="task-repeat" title="${escapeHTML(t('repeat.title', { value: repeatText(repeat) }))}">
         <i data-lucide="repeat" aria-hidden="true"></i><span class="sr-only">${escapeHTML(t('field.repeat'))}: </span>${escapeHTML(repeatText(repeat))}</span>`;
+  const items = taskChecklist(task);
+  const open = items.length > 0 && openChecklists.has(task.id);
   row.innerHTML = `
     <div class="task-info">
       ${relatedHint}
@@ -409,6 +433,7 @@ function renderTaskRow(task, related = false) {
       <span class="task-priority priority-${task.priority}" role="img" title="${priorityTitle}" aria-label="${priorityTitle}"><span></span><span></span><span></span></span>
       ${reminderTag}
       ${repeatTag}
+      ${items.length ? checklistChip(task, items, open) : ''}
     </div>
     <input type="checkbox" class="task-checkbox${task.id === poppedId ? ' pop' : ''}" aria-label="${escapeHTML(t('task.markDone', { name: task.name }))}"
       ${task.completed ? 'checked' : ''} ${locked ? `disabled title="${t('task.locked')}"` : ''} />
@@ -416,9 +441,90 @@ function renderTaskRow(task, related = false) {
       title="${escapeHTML(t('task.more'))}" aria-label="${escapeHTML(t('task.moreFor', { name: task.name }))}">
       <i data-lucide="ellipsis" aria-hidden="true"></i>
     </button>
+    ${items.length ? checklistPanel(task, items, open) : ''}
   `;
 
   return row;
+}
+
+// ─── CARD CHECKLIST ──────────────────────────────────
+// A chip with the progress ("2/5" and a small bar) opens the items under
+// the card, where they can be ticked without opening the form. Ticking
+// changes the card in place, so nothing redraws or replays.
+
+function checklistProgress(items) {
+  const done = items.filter(item => item.done).length;
+  return { done, total: items.length, text: t('checklist.progress', { done: formatDigits(done), total: formatDigits(items.length) }) };
+}
+
+function checklistChip(task, items, open) {
+  const { done, total, text } = checklistProgress(items);
+  return `<button type="button" class="task-sub" aria-expanded="${open}" aria-controls="sub-${escapeHTML(String(task.id))}" title="${escapeHTML(text)}">
+        <i data-lucide="list-checks" aria-hidden="true"></i>
+        <span class="task-sub-count" dir="ltr" aria-hidden="true">${formatDigits(done)}/${formatDigits(total)}</span>
+        <span class="task-sub-bar" aria-hidden="true"><span style="--done:${done / total}"></span></span>
+        <span class="sr-only">${escapeHTML(text)}</span>
+        <i data-lucide="chevron-down" class="task-sub-arrow" aria-hidden="true"></i>
+      </button>`;
+}
+
+function checklistPanel(task, items, open) {
+  return `<div class="sub-panel${open ? ' open' : ''}" id="sub-${escapeHTML(String(task.id))}" role="group" aria-label="${escapeHTML(t('checklist.for', { name: task.name }))}">
+      <div class="sub-clip"><ul class="sub-list">${items.map((item, index) => `
+        <li><label class="sub-item${item.done ? ' done' : ''}">
+          <input type="checkbox" class="sub-check" data-index="${index}" ${item.done ? 'checked' : ''} />
+          <span class="sub-text" dir="auto">${escapeHTML(item.text)}</span>
+        </label></li>`).join('')}
+      </ul></div>
+    </div>`;
+}
+
+function toggleChecklist(row, button) {
+  const id = row.dataset.id;
+  const open = !openChecklists.has(id);
+  if (open) openChecklists.add(id);
+  else openChecklists.delete(id);
+  button.setAttribute('aria-expanded', open);
+  row.querySelector('.sub-panel').classList.toggle('open', open);
+}
+
+// Ticks one item. The task, its chip and the bar change in place; when
+// that was the last open item the toast offers to complete the task (it
+// never completes by itself).
+function tickChecklistItem(row, index, done) {
+  const id = row.dataset.id;
+  const task = tasks.find(t => t.id === id);
+  const items = task ? taskChecklist(task) : [];
+  if (!items[index]) return;
+  items[index].done = done;
+  const updated = { ...task, checklist: items };
+  tasks = tasks.map(t => t.id === id ? updated : t);
+  saveTasks();
+
+  const { done: count, total, text } = checklistProgress(items);
+  const chip = row.querySelector('.task-sub');
+  chip.title = text;
+  chip.querySelector('.sr-only').textContent = text;
+  chip.querySelector('.task-sub-count').textContent = `${formatDigits(count)}/${formatDigits(total)}`;
+  chip.querySelector('.task-sub-bar span').style.setProperty('--done', count / total);
+  const box = row.querySelectorAll('.sub-check')[index];
+  box.closest('.sub-item').classList.toggle('done', done);
+  // The box that was just ticked pops once
+  if (done) {
+    box.classList.add('pop');
+    box.addEventListener('animationend', () => box.classList.remove('pop'), { once: true });
+  }
+
+  if (done) offerComplete(updated);
+}
+
+// All items done on an open task that can still be ticked: a toast offers it
+function offerComplete(task) {
+  if (!checklistDone(taskChecklist(task)) || !canComplete(task)) return;
+  showToast(() => t('toast.checklistDone'), 'task.complete', () => {
+    const current = tasks.find(item => item.id === task.id);
+    if (current && canComplete(current)) completeTasks([task.id]);
+  });
 }
 
 // Dates and times are built from the names in i18n.js, so they look the
@@ -1338,6 +1444,198 @@ function updateQuickDateTitles() {
   });
 }
 
+// ─── CHECKLIST FIELD ─────────────────────────────────
+// The form's items live in the list itself. Each row has a handle, a box,
+// the text (edited in place) and a delete button. Enter in the add field
+// adds an item. The handle drags, or moves with the arrow keys (Alt and
+// the arrows do the same from the text).
+const checklistEl     = document.getElementById('checklist-items');
+const checklistInput  = document.getElementById('input-checklist');
+const checklistCount  = document.getElementById('checklist-count');
+const checklistError  = document.getElementById('checklist-error');
+const checklistStatus = document.getElementById('checklist-status');
+let checklistRowId = 0;
+
+function checklistRow(item) {
+  const li = document.createElement('li');
+  li.className = 'check-row';
+  const textId = `check-text-${++checklistRowId}`;
+  li.innerHTML = `
+    <button type="button" class="check-grip" aria-keyshortcuts="ArrowUp ArrowDown"><i data-lucide="grip-vertical" aria-hidden="true"></i></button>
+    <input type="checkbox" class="sub-check" aria-labelledby="${textId}" />
+    <div class="form-group"><input type="text" class="check-text" id="${textId}" dir="auto" maxlength="${MAX_ITEM_LENGTH}" autocomplete="off" /></div>
+    <button type="button" class="check-del"><i data-lucide="x" aria-hidden="true"></i></button>`;
+  li.querySelector('.sub-check').checked = item.done;
+  li.querySelector('.check-text').value = item.text;
+  return li;
+}
+
+const checklistRows = () => [...checklistEl.children];
+
+// Items as typed: empty ones are left out
+function readChecklist() {
+  return checklistRows()
+    .map(li => ({ text: li.querySelector('.check-text').value.trim(), done: li.querySelector('.sub-check').checked }))
+    .filter(item => item.text);
+}
+
+// Names that carry the row's number, and the "2 of 5 done" line
+function labelChecklist() {
+  checklistRows().forEach((li, index) => {
+    const n = formatDigits(index + 1);
+    li.querySelector('.check-text').setAttribute('aria-label', t('checklist.itemLabel', { n }));
+    const grip = li.querySelector('.check-grip');
+    grip.setAttribute('aria-label', t('checklist.move', { n }));
+    grip.title = t('checklist.moveHint');
+    const del = li.querySelector('.check-del');
+    del.setAttribute('aria-label', t('checklist.delete', { n }));
+    del.title = t('checklist.deleteTitle');
+  });
+  const items = readChecklist();
+  const done = items.filter(item => item.done).length;
+  checklistCount.textContent = items.length ? t('checklist.count', { done: formatDigits(done), total: formatDigits(items.length) }) : '';
+}
+
+function setChecklistField(items) {
+  checklistEl.replaceChildren(...items.map(checklistRow));
+  checklistInput.value = '';
+  checklistError.hidden = true;
+  checklistStatus.textContent = '';
+  lucide.createIcons({ root: checklistEl });
+  labelChecklist();
+}
+
+function addChecklistItem() {
+  const text = checklistInput.value.trim();
+  if (!text) return;
+  if (checklistEl.children.length >= MAX_CHECKLIST) {
+    checklistError.textContent = t('checklist.max', { max: formatDigits(MAX_CHECKLIST) });
+    checklistError.hidden = false;
+    return;
+  }
+  checklistError.hidden = true;
+  const li = checklistRow({ text, done: false });
+  li.classList.add('added');
+  checklistEl.append(li);
+  checklistInput.value = '';
+  lucide.createIcons({ root: li });
+  labelChecklist();
+  // The add field moved down a row: keep it in view for the next item
+  checklistInput.scrollIntoView({ block: 'nearest' });
+}
+
+// Moves a row to a place in the list, then says where it went
+function moveChecklistRow(li, to, announce = true) {
+  const rows = checklistRows();
+  const from = rows.indexOf(li);
+  const target = rows[to];
+  if (!target || target === li) return false;
+  checklistEl.insertBefore(li, to > from ? target.nextSibling : target);
+  labelChecklist();
+  if (announce) checklistStatus.textContent = t('checklist.moved', { position: formatDigits(to + 1), total: formatDigits(rows.length) });
+  return true;
+}
+
+document.getElementById('btn-checklist-add').addEventListener('click', () => {
+  addChecklistItem();
+  checklistInput.focus();
+});
+
+checklistEl.addEventListener('click', (e) => {
+  const del = e.target.closest('.check-del');
+  if (!del) return;
+  const li = del.closest('.check-row');
+  const rows = checklistRows();
+  const next = rows[rows.indexOf(li) + 1] || rows[rows.indexOf(li) - 1];
+  li.remove();
+  labelChecklist();
+  checklistError.hidden = true;
+  (next ? next.querySelector('.check-text') : checklistInput).focus();
+});
+
+checklistEl.addEventListener('change', (e) => {
+  if (e.target.matches('.sub-check, .check-text')) labelChecklist();
+});
+
+// Enter adds (or moves on) and never saves the form
+document.getElementById('checklist-group').addEventListener('keydown', (e) => {
+  if (e.isComposing) return;
+  const field = e.target;
+  if (e.key === 'Enter' && field.matches('input[type="text"]')) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (field === checklistInput) addChecklistItem();
+    else checklistInput.focus();
+    return;
+  }
+  const step = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+  const li = field.closest('.check-row');
+  if (!step || !li) return;
+  if (field.matches('.check-grip') || (e.altKey && field.matches('.check-text'))) {
+    e.preventDefault();
+    moveChecklistRow(li, checklistRows().indexOf(li) + step);
+    field.focus();
+  }
+});
+
+// Dragging the handle: the row under the pointer swaps places with the
+// dragged one. The list holds the pointer, so moving the row keeps it.
+let checklistDrag = null;
+
+checklistEl.addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest('.check-grip');
+  if (!grip || e.button !== 0) return;
+  e.preventDefault();
+  checklistDrag = { li: grip.closest('.check-row'), grip, id: e.pointerId };
+  checklistDrag.li.classList.add('dragging');
+  checklistEl.classList.add('sorting');
+  checklistEl.setPointerCapture(e.pointerId);
+  grip.focus({ preventScroll: true });
+});
+
+checklistEl.addEventListener('pointermove', (e) => {
+  if (!checklistDrag || e.pointerId !== checklistDrag.id) return;
+  const { li } = checklistDrag;
+  const rows = checklistRows();
+  const over = rows.find(row => {
+    const box = row.getBoundingClientRect();
+    return row !== li && e.clientY >= box.top && e.clientY <= box.bottom;
+  });
+  if (over) {
+    const box = over.getBoundingClientRect();
+    const down = rows.indexOf(over) > rows.indexOf(li);
+    // Past the middle of the row it is over, so it doesn't flicker
+    if (down ? e.clientY > box.top + box.height / 2 : e.clientY < box.top + box.height / 2) {
+      moveChecklistRow(li, rows.indexOf(over), false);
+    }
+  }
+  // Near the top or bottom of the dialog it scrolls along
+  const modal = li.closest('.modal');
+  const edge = modal.getBoundingClientRect();
+  if (e.clientY < edge.top + 36) modal.scrollTop -= 12;
+  else if (e.clientY > edge.bottom - 36) modal.scrollTop += 12;
+});
+
+function endChecklistDrag(e) {
+  if (!checklistDrag || e.pointerId !== checklistDrag.id) return;
+  const { li, grip } = checklistDrag;
+  checklistDrag = null;
+  li.classList.remove('dragging');
+  checklistEl.classList.remove('sorting');
+  // The row moved in the document, so the handle gets its focus back
+  grip.focus({ preventScroll: true });
+  checklistStatus.textContent = t('checklist.moved', { position: formatDigits(checklistRows().indexOf(li) + 1), total: formatDigits(checklistEl.children.length) });
+}
+
+checklistEl.addEventListener('pointerup', endChecklistDrag);
+checklistEl.addEventListener('pointercancel', endChecklistDrag);
+checklistEl.addEventListener('lostpointercapture', endChecklistDrag);
+
+// New rows drop in once
+checklistEl.addEventListener('animationend', (e) => {
+  if (e.animationName === 'rise-in') e.target.classList.remove('added');
+});
+
 function openModal(task = null) {
   modalOpener = document.activeElement;
   editingId = task ? task.id : null;
@@ -1354,6 +1652,7 @@ function openModal(task = null) {
   setReminderField(task ? taskReminder(task) : defaultReminder());
   setRepeatField(task ? taskRepeat(task) : null, task ? task.datetime : '');
   hideRepeatAsk();
+  setChecklistField(task ? taskChecklist(task) : []);
 
   updateQuickDateTitles();
   closeCalendar(false);
@@ -1557,6 +1856,9 @@ function saveTask(completed, scope) {
     repeat = { ...repeat, keep: series.keep };
   }
   if (repeat) taskData.repeat = repeat;
+  // Only tasks with items get the field, so the others are stored as before
+  const checklist = readChecklist().slice(0, MAX_CHECKLIST);
+  if (checklist.length) taskData.checklist = checklist;
 
   // A new deadline or reminder means a new reminder
   const changed = !existing || existing.datetime !== datetime || taskReminder(existing) !== reminder.value;
@@ -1581,6 +1883,7 @@ function saveTask(completed, scope) {
   checkNotifications();
   if (completing) completeTasks([taskData.id]);
   else if (passed && notificationState() === 'on') showToast(() => t('toast.reminderPassed'));
+  else if (!(existing && checklistDone(taskChecklist(existing)))) offerComplete(taskData);
   return true;
 }
 
@@ -1929,14 +2232,17 @@ taskListEl.addEventListener('click', (e) => {
     return;
   }
   const more = e.target.closest('.task-more');
+  const chip = e.target.closest('.task-sub');
   if (more) openTaskMenu(more);
-  else if (!e.target.classList.contains('task-checkbox')) openTask(row.dataset.id);
+  else if (chip) toggleChecklist(row, chip);
+  // The items tick on their own, without opening the task
+  else if (!e.target.classList.contains('task-checkbox') && !e.target.closest('.sub-panel')) openTask(row.dataset.id);
 });
 
 taskListEl.addEventListener('pointerdown', (e) => {
   longPressed = false;
   const row = e.target.closest('.task-row');
-  if (!row || e.button !== 0 || e.target.closest('.task-more')) return;
+  if (!row || e.button !== 0 || e.target.closest('.task-more, .task-sub, .sub-panel')) return;
   pressStart = { x: e.clientX, y: e.clientY };
   clearTimeout(longPressTimer);
   longPressTimer = setTimeout(() => {
@@ -1966,6 +2272,10 @@ taskListEl.addEventListener('contextmenu', (e) => {
 
 // The checkbox only toggles "completed"; ticking it can be undone
 taskListEl.addEventListener('change', (e) => {
+  if (e.target.classList.contains('sub-check')) {
+    tickChecklistItem(e.target.closest('.task-row'), Number(e.target.dataset.index), e.target.checked);
+    return;
+  }
   if (!e.target.classList.contains('task-checkbox')) return;
   const id = e.target.closest('.task-row').dataset.id;
   if (e.target.checked) {
@@ -2083,6 +2393,8 @@ function duplicateTask(id) {
   const index = tasks.findIndex(t => t.id === id);
   if (index < 0) return;
   const copy = { ...tasks[index], id: generateId(), completed: false };
+  // Its items start unticked
+  if (copy.checklist) copy.checklist = taskChecklist(copy).map(item => ({ ...item, done: false }));
   tasks.splice(index + 1, 0, copy);
   saveTasks();
   applyFilterAndSearch();
@@ -2434,7 +2746,9 @@ function applyFilterAndSearch() {
   // and never lets a weaker one in.
   let related = [];
   if (query) {
-    const matchIds = new Set(tasks.filter(t => normalizeSearchText(t.name).includes(query)).map(t => t.id));
+    // The name or any checklist item
+    const matches = t => [t.name, ...taskChecklist(t).map(item => item.text)].some(text => normalizeSearchText(text).includes(query));
+    const matchIds = new Set(tasks.filter(matches).map(t => t.id));
     const shownIds = new Set(filtered.map(t => t.id));
     related = (window.smartMatches?.(searchInput.value, tasks.filter(t => !matchIds.has(t.id))) || [])
       .filter(t => shownIds.has(t.id));
@@ -2723,6 +3037,12 @@ document.getElementById('btn-export').addEventListener('click', () => {
     // Only repeating tasks get a repeat line
     const repeat = taskRepeat(task);
     if (repeat) lines.push(t('report.repeat', { value: repeatText(repeat) }));
+    // Only tasks with a checklist get its items, ticked or not
+    const items = taskChecklist(task);
+    if (items.length) {
+      lines.push(t('report.checklist', { done: formatDigits(items.filter(item => item.done).length), total: formatDigits(items.length) }));
+      items.forEach(item => lines.push(`        ${item.done ? '[x]' : '[ ]'} ${item.text}`));
+    }
     lines.push('');
   });
 
@@ -2871,6 +3191,7 @@ function applyLanguage() {
   modalTitle.textContent = t(editingId ? 'modal.edit' : 'modal.add');
   renderReminderOptions();
   renderRepeatOptions();
+  labelChecklist();
   updateQuickDateTitles();
   updateDeadlineSummary();
   if (deadlineErrorText) deadlineError.textContent = deadlineErrorText();
