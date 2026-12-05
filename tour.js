@@ -37,6 +37,7 @@ const TOUR_STEPS = [
   { id: 'search', icon: 'search', search: true, target: () => searchBar },
   { id: 'smart', icon: 'sparkles', search: true, target: () => document.getElementById('btn-smart') },
   { id: 'language', icon: 'languages', target: () => btnLang },
+  { id: 'statistics', icon: 'chart-column', aside: true, target: () => document.getElementById('btn-stats') },
   { id: 'theme', icon: 'sun-moon', aside: true, target: () => prefTheme.closest('.pref-row') },
   { id: 'notifications', icon: 'bell', aside: true,
     target: () => [prefNotif.closest('.pref-row'), prefReminder.closest('.pref-row')] },
@@ -608,7 +609,7 @@ function endTour(finished) {
 
 // The tour's explanations as topics (the shortcuts get their own list)
 const HELP_TOPICS = TOUR_STEPS.filter(step => step.id !== 'shortcuts' && step.id !== 'help');
-const HELP_TIPS = ['quick', 'open', 'longpress', 'locked', 'nodate', 'repeat', 'checklist', 'new', 'undo', 'label', 'sync', 'backup'];
+const HELP_TIPS = ['quick', 'open', 'longpress', 'locked', 'nodate', 'repeat', 'checklist', 'stats', 'new', 'undo', 'label', 'sync', 'backup'];
 // Keys (written as is, or a name from i18n.js) and what they do
 const HELP_KEYS = [
   [['N'], 'shortcut.new'],

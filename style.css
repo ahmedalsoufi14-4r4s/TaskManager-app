@@ -526,7 +526,8 @@ html[lang="ar"] .welcome-text {
 }
 
 /* Today's progress, on a solid card so the text stays readable over the
-   moving glows. Not clickable: it lifts and its icon spins on hover. */
+   moving glows. It lifts and its icon spins on hover; a button over the
+   whole card opens the Statistics page. */
 .stats {
   position: relative;
   max-width: 900px;
@@ -613,6 +614,44 @@ html[lang="ar"] .welcome-text {
 
 .stats-percent.empty {
   visibility: hidden;
+}
+
+.stats-arrow {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--on-main);
+  transform: scaleX(var(--dir));
+  transition: transform 0.2s ease-out;
+}
+
+.stats:hover .stats-arrow {
+  transform: scaleX(var(--dir)) translateX(3px);
+}
+
+.stats-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.2s ease-out, transform 0.1s ease-out;
+}
+
+.stats-open:hover {
+  background-color: var(--on-main-soft);
+}
+
+.stats-open:active {
+  background-color: var(--on-main-soft);
+  transform: scale(0.98);
+}
+
+.stats-open:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .progress {

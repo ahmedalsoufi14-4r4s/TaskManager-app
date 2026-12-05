@@ -1,0 +1,309 @@
+/* ─── STATISTICS ──────────────────────────────────────
+   The Statistics page, added with stats.js the first time it is opened.
+   Colours come from the tokens only: bars are the main colour (its tint in
+   dark), the current day or week is the accent with a main outline. */
+
+.stats-overlay {
+  z-index: 250;
+}
+
+.stats-dialog {
+  --stats-pad: 28px;
+  max-width: 640px;
+  gap: 18px;
+  padding: var(--stats-pad);
+}
+
+/* Title and close button stay at the top while the page scrolls */
+.stats-top {
+  position: sticky;
+  top: calc(-1 * var(--stats-pad));
+  z-index: 2;
+  margin: calc(-1 * var(--stats-pad)) calc(-1 * var(--stats-pad)) 0;
+  padding: var(--stats-pad) var(--stats-pad) 12px;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.stats-body {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* ── Number cards ── */
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out, border-color 0.2s ease-out;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px) rotate(calc(-0.4deg * var(--dir)));
+  box-shadow: var(--shadow-md);
+  border-color: var(--line-strong);
+}
+
+.stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background-color: var(--main-soft);
+  color: var(--main-tint);
+}
+
+.stat-icon svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.3s ease-out;
+}
+
+.stat-card:hover .stat-icon svg {
+  transform: rotate(calc(-12deg * var(--dir))) scale(1.15);
+}
+
+.stat-name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stat-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin: 0;
+  color: var(--text);
+}
+
+.stat-unit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stat-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.stat-card.bad .count {
+  color: var(--status);
+}
+
+/* The numbers count up from 0 on open (as the progress percentage does) */
+@property --n {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.count,
+.stat-dash {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.count {
+  counter-reset: n var(--n);
+  transition: --n 0.9s ease-out;
+}
+
+.count::after {
+  content: counter(n);
+}
+
+.count.pct::after {
+  content: counter(n) '%';
+}
+
+.count.indic::after {
+  content: counter(n, arabic-indic);
+}
+
+.count.pct.indic::after {
+  content: counter(n, arabic-indic) '%';
+}
+
+/* ── Charts ── */
+.stat-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s ease-out, border-color 0.2s ease-out;
+}
+
+.stat-chart:hover {
+  box-shadow: var(--shadow-md);
+  border-color: var(--line-strong);
+}
+
+.stat-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--main-tint);
+}
+
+.stat-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.chart-box {
+  min-height: 40px;
+}
+
+.chart {
+  display: block;
+  max-width: 100%;
+  font-family: var(--font);
+  /* Drawn left to right; the order is mirrored in stats.js for Arabic */
+  direction: ltr;
+}
+
+.chart-axis {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.chart .bar {
+  fill: var(--main-tint);
+}
+
+.chart .bar.now {
+  fill: var(--accent);
+  stroke: var(--main-tint);
+  stroke-width: 2;
+}
+
+/* A day or week from before tracking started: no data, not zero */
+.chart .bar.nodata {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.chart .track {
+  fill: var(--line);
+}
+
+.chart-val {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-lab,
+.chart-name {
+  font-size: 12px;
+  fill: var(--muted);
+}
+
+.chart-name {
+  font-size: 13px;
+  fill: var(--text);
+}
+
+.chart-lab.now {
+  font-weight: 700;
+  fill: var(--text);
+}
+
+.chart-lab.sub {
+  font-size: 11px;
+}
+
+/* Bars grow from the baseline, or from the start side for rows */
+.chart.enter .bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: stat-grow 0.5s ease-out backwards;
+  animation-delay: calc(var(--i) * 40ms);
+}
+
+.chart.rows.enter .bar {
+  transform-origin: 0 50%;
+  animation-name: stat-grow-row;
+}
+
+[dir="rtl"] .chart.rows.enter .bar {
+  transform-origin: 100% 50%;
+}
+
+@keyframes stat-grow {
+  from { transform: scaleY(0); }
+}
+
+@keyframes stat-grow-row {
+  from { transform: scaleX(0); }
+}
+
+/* The cards and charts rise in when the page opens */
+.stats-body.enter > * {
+  animation: stat-rise 0.4s ease-out backwards;
+}
+
+.stats-body.enter > :nth-child(2) { animation-delay: 60ms; }
+.stats-body.enter > :nth-child(3) { animation-delay: 120ms; }
+.stats-body.enter > :nth-child(4) { animation-delay: 180ms; }
+.stats-body.enter > :nth-child(5) { animation-delay: 240ms; }
+.stats-body.enter > :nth-child(n + 6) { animation-delay: 300ms; }
+
+@keyframes stat-rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@media (max-width: 600px) {
+  .stats-overlay {
+    padding: 0;
+  }
+
+  .stats-dialog {
+    --stats-pad: 18px;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+
+  .stat-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .stat-chart {
+    padding: 14px;
+  }
+}

@@ -9,6 +9,20 @@ function loadTasks() {
     ...t,
     completed: t.completed ?? false
   }));
+  // The day completion times started to be recorded (Statistics says so)
+  if (!localStorage.getItem('statsSince')) localStorage.setItem('statsSince', toDateValue(new Date()));
+}
+
+// When a task was ticked, as local time like a deadline: "2027-01-20T10:05:30".
+// Only completed tasks have it; tasks done before it existed have none.
+function completedStamp(d = new Date()) {
+  return `${toDateValue(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+// A task that is not done any more keeps no completion time
+function reopened(task) {
+  const { completedAt, ...open } = task;
+  return { ...open, completed: false };
 }
 
 function saveTasks() {
@@ -1886,6 +1900,8 @@ function saveTask(completed, scope) {
   const completing = completed === true && !was;
   if (editingId) {
     taskData.completed = completing ? false : completed ?? was;
+    // Still done: keeps the time it was ticked
+    if (taskData.completed && existing.completedAt) taskData.completedAt = existing.completedAt;
     tasks = tasks.map(t => t.id === editingId ? taskData : t);
   } else {
     tasks.push(taskData);
@@ -2296,7 +2312,7 @@ taskListEl.addEventListener('change', (e) => {
     completeTasks([id]);
   } else {
     poppedId = null;
-    tasks = tasks.map(t => t.id === id ? { ...t, completed: false } : t);
+    tasks = tasks.map(t => t.id === id ? reopened(t) : t);
     saveTasks();
     applyFilterAndSearch();
   }
@@ -2348,14 +2364,15 @@ function completeTasks(ids) {
   const set = new Set(ids);
   const before = new Map();
   const added = [];
+  const completedAt = completedStamp();
   tasks = tasks.flatMap(task => {
     if (!set.has(task.id) || task.completed) return [task];
     before.set(task.id, task);
     const next = nextRepeatTask(task);
-    if (!next) return [{ ...task, completed: true }];
+    if (!next) return [{ ...task, completed: true, completedAt }];
     added.push(next);
     const { repeat, ...done } = task;
-    return [{ ...done, completed: true }, next];
+    return [{ ...done, completed: true, completedAt }, next];
   });
   if (ids.length === 1) poppedId = ids[0];
   saveTasks();
@@ -2406,7 +2423,7 @@ function deleteTasks(ids) {
 function duplicateTask(id) {
   const index = tasks.findIndex(t => t.id === id);
   if (index < 0) return;
-  const copy = { ...tasks[index], id: generateId(), completed: false };
+  const copy = { ...reopened(tasks[index]), id: generateId() };
   // Its items start unticked
   if (copy.checklist) copy.checklist = taskChecklist(copy).map(item => ({ ...item, done: false }));
   tasks.splice(index + 1, 0, copy);
@@ -2497,7 +2514,7 @@ taskMenu.addEventListener('click', (e) => {
   else if (action === 'duplicate') duplicateTask(id);
   else if (action === 'delete') deleteTasks([id]);
   else if (task.completed) {
-    tasks = tasks.map(t => t.id === id ? { ...t, completed: false } : t);
+    tasks = tasks.map(t => t.id === id ? reopened(t) : t);
     saveTasks();
     applyFilterAndSearch();
   } else {
@@ -3223,6 +3240,7 @@ function applyLanguage() {
   window.renderSmart?.();
   window.renderAi?.();
   window.renderGuide?.();
+  window.renderStatsPage?.();
   applyFilterAndSearch();
   // Item widths and the start side change with the language
   updateIndicators();
@@ -3307,6 +3325,12 @@ function takeTour(opener) {
   else openWelcome(false, opener);
 }
 
+// The Statistics page is in stats.js and stats.css, added when it is first opened
+function openStatsPage(opener) {
+  Promise.all([loadGuideFile('link', 'stats.css'), loadGuideFile('script', 'stats.js')])
+    .then(() => openStats(opener), () => showToast(() => t('stats.failed')));
+}
+
 function openHelpPanel(opener, topic) {
   loadGuide().then(() => openHelp(opener, topic), () => showToast(() => t('tour.failed')));
 }
@@ -3364,6 +3388,8 @@ function offerTour() {
 
 document.getElementById('btn-tour').addEventListener('click', (e) => takeTour(e.currentTarget));
 document.getElementById('btn-help').addEventListener('click', (e) => openHelpPanel(e.currentTarget));
+document.getElementById('btn-stats').addEventListener('click', (e) => openStatsPage(e.currentTarget));
+document.getElementById('btn-stats-card').addEventListener('click', (e) => openStatsPage(e.currentTarget));
 document.getElementById('btn-install-help').addEventListener('click', (e) => openHelpPanel(e.currentTarget, 'install'));
 
 // Keeps Tab and Shift+Tab inside an open dialog (welcome card, tour, Help)
@@ -3423,6 +3449,7 @@ document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (isTypingTarget(e.target)) return;
   if ([modalOverlay, asideOverlay, smartOverlay, welcomeOverlay].some(el => el.classList.contains('active'))) return;
+  if (document.querySelector('.stats-overlay.active')) return;
 
   // Delete: the selected tasks in Select mode, else the focused card
   if (e.key === 'Delete') {

@@ -90,10 +90,13 @@
           <span class="stats-icon" aria-hidden="true"><i data-lucide="target"></i></span>
           <span class="stats-text" id="stats-text"></span>
           <span class="stats-percent" id="stats-percent" aria-hidden="true"></span>
+          <i class="stats-arrow" data-lucide="chevron-right" aria-hidden="true"></i>
         </div>
         <div class="progress" id="progress" role="progressbar" data-i18n-aria-label="stats.label" aria-valuemin="0" aria-valuemax="100">
           <div class="progress-bar" id="progress-bar"></div>
         </div>
+        <!-- Covers the card: opens the Statistics page -->
+        <button type="button" class="stats-open" id="btn-stats-card" data-i18n-title="stats.open" data-i18n-aria-label="stats.open"></button>
       </div>
       <div class="waves live" aria-hidden="true">
         <div class="wave wave-back">
@@ -507,6 +510,18 @@
             <i data-lucide="x"></i>
           </button>
         </div>
+
+        <!-- STATISTICS: the page is loaded when it is first opened (stats.js) -->
+        <section class="aside-section">
+          <button type="button" class="menu-row" id="btn-stats">
+            <span class="menu-row-icon" aria-hidden="true"><i data-lucide="chart-column"></i></span>
+            <span class="pref-text">
+              <span class="pref-label" data-i18n="menu.stats"></span>
+              <span class="pref-hint" data-i18n="menu.statsHint"></span>
+            </span>
+            <i class="menu-row-arrow" data-lucide="chevron-right" aria-hidden="true"></i>
+          </button>
+        </section>
 
         <!-- PREFERENCES -->
         <section class="aside-section">
