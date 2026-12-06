@@ -523,6 +523,19 @@
           </button>
         </section>
 
+        <!-- SYNC: sync.js is added when sync is on or this row is opened -->
+        <section class="aside-section sync-section">
+          <button type="button" class="menu-row sync-row" id="btn-sync" data-state="off">
+            <span class="menu-row-icon" aria-hidden="true"><i data-lucide="refresh-cw"></i></span>
+            <span class="pref-text">
+              <span class="pref-label" data-i18n="menu.sync"></span>
+              <span class="pref-hint" id="sync-hint" data-i18n="menu.syncHint" aria-live="polite"></span>
+            </span>
+            <i class="menu-row-arrow" data-lucide="chevron-right" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn-secondary full-width" id="btn-sync-retry" data-i18n="sync.retry" hidden></button>
+        </section>
+
         <!-- PREFERENCES -->
         <section class="aside-section">
           <h3 class="aside-section-title" data-i18n="menu.preferences"></h3>

@@ -3789,6 +3789,20 @@ kbd {
   transform: rotate(calc(-12deg * var(--dir))) scale(1.12);
 }
 
+/* Sync row: the arrows turn on hover and keep turning while syncing */
+.sync-row:hover .menu-row-icon svg {
+  transform: rotate(calc(180deg * var(--dir)));
+  transition-duration: 0.4s;
+}
+
+.sync-row[data-state="syncing"] .menu-row-icon svg {
+  animation: spin 1s linear infinite;
+}
+
+.sync-section .btn-secondary {
+  margin-top: 8px;
+}
+
 /* Points to the end side: right in English, left in Arabic */
 .menu-row-arrow {
   width: 18px;

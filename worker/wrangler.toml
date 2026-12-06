@@ -16,6 +16,17 @@ DAILY_CAP = "300"
 # stays inside Workers AI's free daily neurons
 TRANSCRIBE_CAP = "300"
 
+# Sync between devices (src/sync.js): requests per IP per minute, requests
+# and task rows written for everyone per day (D1's free plan allows 100,000
+# rows written a day; a task row with its indexes is about 4), and the most
+# one sync code may store
+SYNC_PER_MINUTE = "60"
+SYNC_DAILY_CAP = "20000"
+SYNC_WRITE_CAP = "20000"
+SYNC_SPACE_BYTES = "3000000"
+SYNC_SPACE_ITEMS = "5000"
+SYNC_ITEM_BYTES = "24000"
+
 # Workers AI, for Whisper in /transcribe (src/transcribe.js)
 [ai]
 binding = "AI"
@@ -28,6 +39,13 @@ class_name = "Guard"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Guard"]
+
+# Encrypted task copies for sync (migrations/0001_sync.sql)
+[[d1_databases]]
+binding = "SYNC_DB"
+database_name = "task-manager-sync"
+database_id = "a1572fc2-8f5b-4e95-a522-f74434439b1f"
+migrations_dir = "migrations"
 
 [observability]
 enabled = true

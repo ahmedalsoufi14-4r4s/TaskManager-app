@@ -38,6 +38,7 @@ const TOUR_STEPS = [
   { id: 'smart', icon: 'sparkles', search: true, target: () => document.getElementById('btn-smart') },
   { id: 'language', icon: 'languages', target: () => btnLang },
   { id: 'statistics', icon: 'chart-column', aside: true, target: () => document.getElementById('btn-stats') },
+  { id: 'sync', icon: 'refresh-cw', aside: true, target: () => document.getElementById('btn-sync') },
   { id: 'theme', icon: 'sun-moon', aside: true, target: () => prefTheme.closest('.pref-row') },
   { id: 'notifications', icon: 'bell', aside: true,
     target: () => [prefNotif.closest('.pref-row'), prefReminder.closest('.pref-row')] },

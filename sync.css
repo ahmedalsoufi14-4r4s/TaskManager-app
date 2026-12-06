@@ -1,0 +1,359 @@
+/* ─── SYNC ────────────────────────────────────────────
+   The Sync between devices dialog, added with sync.js. Tokens only: the QR
+   code is the main colour on on-main white in both themes, so cameras can
+   read it; errors use the main tint with a round "!", like field errors. */
+
+.sync-overlay {
+  z-index: 250;
+}
+
+.sync-dialog {
+  max-width: 460px;
+}
+
+.sync-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sync-view[hidden] {
+  display: none;
+}
+
+/* Each view comes in from the start side when it changes */
+.sync-view:not([hidden]) {
+  animation: sync-view-in 0.25s ease-out;
+}
+
+@keyframes sync-view-in {
+  from { opacity: 0; transform: translateX(calc(-12px * var(--dir))); }
+}
+
+.sync-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.sync-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: var(--main-soft);
+  border: 1.5px solid var(--main-tint);
+  color: var(--main-tint);
+}
+
+.sync-badge svg {
+  transition: transform 0.4s ease-out;
+}
+
+.sync-intro:hover .sync-badge svg {
+  transform: rotate(calc(180deg * var(--dir)));
+}
+
+.sync-lead {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.sync-note {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* What sync means, as info rows that lift a little on hover */
+.sync-facts {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sync-facts li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background-color: var(--main-soft);
+  font-size: 14px;
+  line-height: 1.45;
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.sync-facts li:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.sync-facts svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--main-tint);
+  transition: transform 0.3s ease-out;
+}
+
+.sync-facts li:hover svg {
+  transform: rotate(calc(-10deg * var(--dir))) scale(1.15);
+}
+
+.sync-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sync-error:empty {
+  display: none;
+}
+
+.sync-error::before {
+  content: '!';
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: var(--main-tint);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Buttons with an icon */
+.sync-dialog .btn-secondary,
+.sync-dialog .btn-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.sync-dialog .btn-secondary svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.3s ease-out;
+}
+
+.sync-dialog .btn-secondary:hover svg {
+  transform: rotate(calc(-12deg * var(--dir))) scale(1.12);
+}
+
+.sync-dialog [aria-busy="true"] .btn-main,
+.sync-dialog[aria-busy="true"] .btn-main {
+  cursor: progress;
+}
+
+/* The code: typed letters spaced out, in groups of four */
+.sync-code-input {
+  font-size: 17px !important;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sync-code-input::placeholder {
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.sync-code {
+  padding: 12px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background-color: var(--canvas);
+  color: var(--main-tint);
+  font-size: clamp(15px, 4.4vw, 19px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+  text-align: center;
+  user-select: all;
+  transition: border-color 0.2s ease-out, transform 0.2s ease-out;
+}
+
+.sync-code:hover {
+  border-color: var(--main-tint);
+  transform: translateY(-1px);
+}
+
+.sync-qr {
+  align-self: center;
+  width: min(220px, 70vw);
+  padding: 6px;
+  border: 2px solid var(--main-tint);
+  border-radius: 16px;
+  background-color: var(--on-main);
+  box-shadow: var(--shadow-sm);
+  animation: sync-qr-in 0.3s ease-out;
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.sync-qr:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+@keyframes sync-qr-in {
+  from { opacity: 0; transform: scale(0.92); }
+}
+
+.sync-qr .qr {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sync-qr .qr-bg {
+  fill: var(--on-main);
+}
+
+.sync-qr .qr-fg {
+  fill: var(--main);
+}
+
+/* Camera view while scanning, with a frame that breathes */
+.sync-camera {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background-color: var(--canvas);
+}
+
+.sync-camera[hidden] {
+  display: none;
+}
+
+.sync-camera video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.sync-camera-frame {
+  position: absolute;
+  inset: 18%;
+  border: 3px solid var(--on-main);
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px var(--main);
+  animation: sync-frame 1.6s ease-in-out infinite;
+}
+
+@keyframes sync-frame {
+  50% { transform: scale(1.04); }
+}
+
+/* Status when sync is on */
+.sync-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background-color: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.sync-state:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.sync-state-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: var(--main-soft);
+  color: var(--main-tint);
+}
+
+.sync-state-icon svg {
+  display: none;
+  width: 22px;
+  height: 22px;
+}
+
+[data-state="synced"] .sync-state-icon [data-for="synced"],
+[data-state="syncing"] .sync-state-icon [data-for="syncing"],
+[data-state="offline"] .sync-state-icon [data-for="offline"],
+[data-state="error"] .sync-state-icon [data-for="error"] {
+  display: block;
+}
+
+[data-state="synced"] .sync-state-icon svg {
+  animation: pop 0.4s ease-out;
+}
+
+[data-state="syncing"] .sync-state-icon svg {
+  animation: spin 1s linear infinite;
+}
+
+.sync-state-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.sync-state-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--main-tint);
+}
+
+.sync-state-time {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sync-retry {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.sync-retry[hidden] {
+  display: none !important;
+}
+
+.sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.sync-actions button {
+  flex: 1 1 160px;
+}
+
+/* Phones: the footer buttons stack (style.css), full width */
+@media (max-width: 480px) {
+  .sync-dialog {
+    padding: 22px 18px;
+  }
+}

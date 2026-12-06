@@ -2,7 +2,9 @@
 // A small proxy between the Task Manager app and the Claude API. It does
 // three fixed jobs (POST /parse, /suggest and /plan, see routes.js) with
 // their instructions kept here, and turns voice recordings into text
-// through Workers AI (POST /transcribe, transcribe.js). It answers only the
+// through Workers AI (POST /transcribe, transcribe.js). It also keeps the
+// encrypted copies for sync between devices (POST /sync/*, sync.js, in D1).
+// It answers only the
 // app's own origin, limits sizes and request rates, and checks every
 // answer before passing it on.
 // The API key is the ANTHROPIC_API_KEY secret, set in the Cloudflare
@@ -11,6 +13,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { ROUTES } from './routes.js';
 import { AUDIO_TYPES } from './transcribe.js';
+import { SYNC_PATHS, SYNC_MAX_BYTES, checkSync, runSync, syncLimits } from './sync.js';
 
 export { Guard } from './guard.js';
 
@@ -35,6 +38,7 @@ export default {
     }
 
     const url = new URL(request.url);
+    if (SYNC_PATHS.includes(url.pathname)) return sync(request, env, url.pathname, cors);
     const route = ROUTES[url.pathname];
     if (!route) return json({ error: 'not_found' }, 404, cors);
     if (request.method !== 'POST') return json({ error: 'method' }, 405, { ...cors, Allow: 'POST, OPTIONS' });
@@ -75,6 +79,41 @@ export default {
     }
   },
 };
+
+// Sync: the same checks as the other routes, its own limits, and a storage
+// cap per space (sync.js)
+async function sync(request, env, path, cors) {
+  if (request.method !== 'POST') return json({ error: 'method' }, 405, { ...cors, Allow: 'POST, OPTIONS' });
+  const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') return json({ error: 'content_type' }, 415, cors);
+  const body = await readBody(request, SYNC_MAX_BYTES);
+  if (body === null) return json({ error: 'too_large' }, 413, cors);
+  let data;
+  try {
+    data = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return json({ error: 'bad_request' }, 400, cors);
+  }
+  const checked = checkSync(path, data, env);
+  if (checked.error) return json({ error: checked.error }, checked.error === 'too_large' ? 413 : 400, cors);
+  if (!env.SYNC_DB) return json({ error: 'not_configured' }, 503, cors);
+
+  const limits = syncLimits(env);
+  const guard = env.GUARD.get(env.GUARD.idFromName('global'));
+  // Counted apart from the AI routes, per IP and for everyone
+  let pass = await guard.take(`sync:${clientKey(request)}`, limits.perMinute, limits.daily, 'sync');
+  if (pass.ok && checked.input.items?.length) pass = await guard.spend('syncWrites', checked.input.items.length, limits.writes);
+  if (!pass.ok) {
+    return json({ error: pass.error, retryAfter: pass.retryAfter }, 429, { ...cors, 'Retry-After': String(pass.retryAfter) });
+  }
+  try {
+    const [status, answer] = await runSync(path, checked.input, env);
+    return json(answer, status, cors);
+  } catch (err) {
+    console.log(JSON.stringify({ route: path, error: err && err.name }));
+    return json({ error: 'upstream' }, 502, cors);
+  }
+}
 
 async function ask(env, route, input) {
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 20_000 });

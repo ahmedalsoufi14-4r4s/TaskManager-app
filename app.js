@@ -9,6 +9,7 @@ function loadTasks() {
     ...t,
     completed: t.completed ?? false
   }));
+  rememberSaved();
   // The day completion times started to be recorded (Statistics says so)
   if (!localStorage.getItem('statsSince')) localStorage.setItem('statsSince', toDateValue(new Date()));
 }
@@ -25,12 +26,51 @@ function reopened(task) {
   return { ...open, completed: false };
 }
 
-function saveTasks() {
+// fromSync: the change came from another device (sync.js), so it keeps its
+// times and is not sent back
+function saveTasks(fromSync = false) {
   // Sample tasks shown during the tour (tour.js) are never saved
-  localStorage.setItem('tasks', JSON.stringify(tasks.filter(task => !task.sample)));
+  const kept = tasks.filter(task => !task.sample);
+  if (!fromSync) stampChanges(kept);
+  localStorage.setItem('tasks', JSON.stringify(kept));
+  rememberSaved();
   // Keeps smart search's stored task vectors in step (semantic.js). The
   // smart* calls do nothing until that file has loaded.
   window.smartTasksChanged?.();
+  if (!fromSync) window.syncTasksChanged?.();
+}
+
+// Sync keeps the newest change of each task, so every change records when
+// it was made: updatedAt, in ms. It is added only while sync is on (tasks
+// get one on their first sync) and kept up to date once a task has it, so
+// the stored format stays as it was without sync. While sync is on, a
+// deleted task leaves a record of when (syncDeleted, id -> time) so it
+// doesn't come back.
+let savedForms = new Map();
+const taskForm = ({ updatedAt, ...task }) => JSON.stringify(task);
+const syncIsOn = () => localStorage.getItem('syncCode') !== null;
+// The device clock, corrected by the server's when they differ (sync.js)
+const syncNow = () => Date.now() + (Number(localStorage.getItem('syncOffset')) || 0);
+
+function rememberSaved() {
+  savedForms = new Map(tasks.filter(task => !task.sample).map(task => [task.id, taskForm(task)]));
+}
+
+function stampChanges(kept) {
+  const now = syncNow();
+  const deleted = syncIsOn() ? JSON.parse(localStorage.getItem('syncDeleted') || '{}') : null;
+  const ids = new Set();
+  kept.forEach(task => {
+    ids.add(task.id);
+    if (savedForms.get(task.id) === taskForm(task)) return;
+    if (deleted || 'updatedAt' in task) task.updatedAt = now;
+    if (deleted) delete deleted[task.id];
+  });
+  if (!deleted) return;
+  savedForms.forEach((form, id) => {
+    if (!ids.has(id)) deleted[id] = now;
+  });
+  localStorage.setItem('syncDeleted', JSON.stringify(deleted));
 }
 
 // Reminders are stored on a task as minutes before the deadline (0 is at
@@ -164,7 +204,9 @@ function nextDeadline(task, now = new Date()) {
 }
 
 // The next task of a repeating one, or null: a new id, the same details
-// (or the kept ones) and reminder, one fewer left
+// (or the kept ones) and reminder, one fewer left. The id comes from the
+// series (the task completed) and its date, so two synced devices that
+// complete the same task make the same next one, not two.
 function nextRepeatTask(task, now = new Date()) {
   const datetime = nextDeadline(task, now);
   if (!datetime) return null;
@@ -173,7 +215,7 @@ function nextRepeatTask(task, now = new Date()) {
   if (repeat.times) repeat.times -= 1;
   const items = taskChecklist(task);
   return {
-    id:        generateId(),
+    id:        repeatNextId(task),
     name:      from.name,
     datetime,
     label:     from.label,
@@ -225,6 +267,17 @@ function taskChecklist(task) {
 }
 
 const checklistDone = items => items.length > 0 && items.every(item => item.done);
+
+// An id in the form of a UUID made from text: four 32-bit FNV-1a hashes
+function repeatNextId(task) {
+  const text = `${task.id}|${task.datetime}`;
+  const hex = [0x811c9dc5, 0x050c5d1f, 0x2b3b1c4d, 0x6a09e667].map(seed => {
+    let h = seed;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 // Random UUID, with a fallback where crypto.randomUUID is missing (old
 // browsers, plain http). Older tasks keep their numeric string ids.
@@ -1898,7 +1951,8 @@ function saveTask(completed, scope) {
   // Complete saves the edit first, then ticks it the way the checkbox does
   const was = existing ? existing.completed : false;
   const completing = completed === true && !was;
-  if (editingId) {
+  // A task deleted on another device while open here is saved again
+  if (existing) {
     taskData.completed = completing ? false : completed ?? was;
     // Still done: keeps the time it was ticked
     if (taskData.completed && existing.completedAt) taskData.completedAt = existing.completedAt;
@@ -3241,6 +3295,7 @@ function applyLanguage() {
   window.renderAi?.();
   window.renderGuide?.();
   window.renderStatsPage?.();
+  window.renderSync?.();
   applyFilterAndSearch();
   // Item widths and the start side change with the language
   updateIndicators();
@@ -3330,6 +3385,18 @@ function openStatsPage(opener) {
   Promise.all([loadGuideFile('link', 'stats.css'), loadGuideFile('script', 'stats.js')])
     .then(() => openStats(opener), () => showToast(() => t('stats.failed')));
 }
+
+// Sync between devices is in sync.js (and qr.js, sync.css for its dialog)
+function loadSync() {
+  return loadGuideFile('script', 'sync.js');
+}
+
+function openSyncPage(opener, join = '') {
+  Promise.all([loadGuideFile('link', 'sync.css'), loadGuideFile('script', 'qr.js'), loadSync()])
+    .then(() => openSync(opener, join), () => showToast(() => t('sync.failed')));
+}
+
+document.getElementById('btn-sync').addEventListener('click', (e) => openSyncPage(e.currentTarget));
 
 function openHelpPanel(opener, topic) {
   loadGuide().then(() => openHelp(opener, topic), () => showToast(() => t('tour.failed')));
@@ -3449,7 +3516,7 @@ document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (isTypingTarget(e.target)) return;
   if ([modalOverlay, asideOverlay, smartOverlay, welcomeOverlay].some(el => el.classList.contains('active'))) return;
-  if (document.querySelector('.stats-overlay.active')) return;
+  if (document.querySelector('.stats-overlay.active, .sync-overlay.active')) return;
 
   // Delete: the selected tasks in Select mode, else the focused card
   if (e.key === 'Delete') {
@@ -3531,6 +3598,13 @@ function init() {
   if (localStorage.getItem('smartSearch') !== null) window.addEventListener('load', loadSmart, { once: true });
   // AI features load only when turned on, also after the first render
   if (localStorage.getItem('ai') === 'on') window.addEventListener('load', loadAi, { once: true });
+  // Sync starts after the first render when it is on
+  if (syncIsOn()) window.addEventListener('load', loadSync, { once: true });
+  // A link from a sync QR code opens Join with its code, and leaves the
+  // address bar and history at once
+  const syncLink = location.hash.match(/^#sync=([0-9A-Za-z-]+)$/);
+  if (location.hash.startsWith('#sync=')) history.replaceState(null, '', location.pathname + location.search);
+  if (syncLink) setTimeout(() => openSyncPage(null, syncLink[1].replace(/-/g, '').toUpperCase()), 0);
 
   // First visit: the welcome card with the first render (tour.js loads only
   // if the tour is taken). Existing tasks: a toast once the page has settled.
