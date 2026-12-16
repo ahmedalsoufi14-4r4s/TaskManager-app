@@ -7,7 +7,7 @@
 // test set: a search and the tasks it should find). Everything else in the app
 // (prompt, progress, cancel, caches, stored vectors, scoring, results) is the
 // real code. The real download runs only when asked for by name:
-//   node test8-real.mjs     (or: sh run-each.sh test8-real.mjs)
+//   node run.mjs real-model
 
 import fs from 'fs';
 import path from 'path';

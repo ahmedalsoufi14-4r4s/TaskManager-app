@@ -681,7 +681,7 @@ if (run('testset')) {
     wrong += bad.length;
     lines.push(`${query.q.padEnd(18)} ${shown.map(id => (r.words.includes(id) ? '[word] ' : '') + name(id)).join(' | ') || '-'}${bad.length ? `   WRONG: ${bad.map(name).join(' | ')}` : ''}`);
   }
-  if (REAL_MODEL) fs.writeFileSync('semantic-browser-results.txt', lines.join('\n') + `\n\ntop3 ${top3}/${pairs}, found ${found}/${pairs}, queries with an expected task in the top 3 ${hitQ}/${withExpected}, wrong ${wrong}\n`);
+  if (REAL_MODEL) fs.writeFileSync(OUT + '/semantic-browser-results.txt', lines.join('\n') + `\n\ntop3 ${top3}/${pairs}, found ${found}/${pairs}, queries with an expected task in the top 3 ${hitQ}/${withExpected}, wrong ${wrong}\n`);
   notes.push(`testset (browser): expected task in the top 3 ${top3}/${pairs}, found ${found}/${pairs}, queries hit ${hitQ}/${withExpected}, wrong results ${wrong}`);
   if (REAL_MODEL) {
     check('testset: at least 30 of 53 expected tasks in the top 3', top3 >= 30, `${top3}/${pairs}`);

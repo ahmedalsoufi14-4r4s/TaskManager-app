@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="warm" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd43b" stop-opacity="0.28" />
+      <stop offset="1" stop-color="#ffd43b" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="#2e1f6b" />
+  <circle cx="400" cy="96" r="220" fill="url(#glow)" />
+  <circle cx="90" cy="150" r="150" fill="url(#warm)" />
+  <path d="M0 392 Q128 352 256 392 T512 392 V512 H0Z" fill="#3a2a85" />
+  <path d="M0 432 Q128 404 256 432 T512 432 V512 H0Z" fill="#b9a8ff" fill-opacity="0.35" />
+  <rect x="136" y="122" width="240" height="268" rx="38" fill="#ffffff" />
+  <rect x="166" y="164" width="48" height="48" rx="13" fill="#ffd43b" stroke="#2e1f6b" stroke-width="6" />
+  <path d="M178 188l10 10 17-19" fill="none" stroke="#1c1633" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="230" y="178" width="116" height="20" rx="10" fill="#2e1f6b" />
+  <rect x="166" y="232" width="48" height="48" rx="13" fill="none" stroke="#2e1f6b" stroke-width="6" />
+  <rect x="230" y="246" width="96" height="20" rx="10" fill="#b9a8ff" />
+  <rect x="166" y="300" width="48" height="48" rx="13" fill="none" stroke="#2e1f6b" stroke-width="6" />
+  <rect x="230" y="314" width="72" height="20" rx="10" fill="#b9a8ff" />
+</svg>

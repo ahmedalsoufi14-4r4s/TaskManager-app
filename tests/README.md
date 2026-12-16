@@ -65,6 +65,7 @@ node test15.mjs                 # long suites take parts, listed in the comment 
 | `smart-smoke.mjs`, `semantic-*.mjs` | A quick look at smart search and its test data |
 | `docs-shots.mjs` | Makes the README screenshots in `docs/images/` |
 | `lh-run.sh` | Lighthouse on the live site |
+| `tools/` | Not tests: `icon.svg` and the scripts that draw `icons/icon-*.png` and the link preview image `icons/og-image.png` |
 | `lib.mjs`, `run.mjs`, `serve.mjs` | Shared helpers, the runner and the static server |
 | `audio/` | Two short recordings used by the voice tests |
 
