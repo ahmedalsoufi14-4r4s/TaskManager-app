@@ -759,6 +759,10 @@ function restoreFocus(el, fallback) {
   // A card that was redrawn: the same control on its new copy
   const row = el && !el.isConnected && el.closest?.('.task-row');
   if (row) el = rowFor(row.dataset.id)?.querySelector(`.${el.classList[0]}`);
+  // A task in the calendar that was redrawn: its new copy
+  else if (el && !el.isConnected && el.classList?.contains('cv-task')) {
+    el = calView.querySelector(`[data-focus="${CSS.escape(el.dataset.focus)}"]`) || calView.querySelector(`.cv-task[data-key="${CSS.escape(el.dataset.key)}"]`);
+  }
   const usable = el && el !== document.body && el.isConnected
     && !el.disabled && el.getClientRects().length > 0;
   (usable ? el : fallback).focus();
@@ -2648,8 +2652,9 @@ function ghostLayer() {
 function fadeOutRows(ids) {
   if (reducedMotion.matches) return;
   const base = mainEl.getBoundingClientRect();
-  taskListEl.querySelectorAll('.task-row').forEach(row => {
-    if (!ids.has(row.dataset.id)) return;
+  // Cards in the list, or tasks in the calendar: only the ones on screen
+  [...taskListEl.querySelectorAll('.task-row'), ...calView.querySelectorAll('.cv-task')].forEach(row => {
+    if (!ids.has(row.dataset.id) || !row.getClientRects().length) return;
     const box = row.getBoundingClientRect();
     const ghost = row.cloneNode(true);
     ghost.classList.remove('enter');
@@ -2850,6 +2855,8 @@ function applyFilterAndSearch() {
   selectedIds = new Set([...selectedIds].filter(id => visibleIds.has(id)));
 
   renderTasks(filtered, related);
+  // Week and Month show the same tasks (calendar.js)
+  if (currentView !== 'list') window.renderCalendarView?.(filtered, related);
   renderStats();
   updateActionButtons();
 }
@@ -2874,6 +2881,47 @@ sortButtons.forEach(btn => {
 });
 
 showSort();
+
+// ─── VIEW ────────────────────────────────────────────
+
+// List, Week or Month. The calendar views are in calendar.js and
+// calendar.css, added the first time one is opened. The choice is
+// remembered; the list is still drawn (hidden), so switching back is instant.
+const VIEWS = ['list', 'week', 'month'];
+const viewButtons = document.querySelectorAll('[data-view]');
+const calView = document.getElementById('cal-view');
+let currentView = VIEWS.includes(localStorage.getItem('view')) ? localStorage.getItem('view') : 'list';
+
+function loadCalendar() {
+  return Promise.all([loadGuideFile('link', 'calendar.css'), loadGuideFile('script', 'calendar.js')]);
+}
+
+// save: false for a switch that is only for now (the tour)
+function setView(view, save = true) {
+  if (!VIEWS.includes(view)) return;
+  currentView = view;
+  if (save) localStorage.setItem('view', view);
+  viewButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.view === view)));
+  moveIndicator(viewButtons[0].parentElement);
+  const calendarOn = view !== 'list';
+  if (calendarOn && selecting) setSelectMode(false);
+  mainEl.classList.toggle('calendar-on', calendarOn);
+  calView.hidden = !calendarOn;
+  if (!calendarOn) return applyFilterAndSearch();
+  window.calendarViewChanged?.();
+  loadCalendar().then(() => {
+    if (currentView === view) applyFilterAndSearch();
+  }, () => {
+    showToast(() => t('calendar.failed'));
+    if (currentView === view) setView('list', false);
+  });
+}
+
+viewButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.view !== currentView) setView(btn.dataset.view);
+  });
+});
 
 // ─── STATS ───────────────────────────────────────────
 
@@ -3398,6 +3446,35 @@ function openSyncPage(opener, join = '') {
 
 document.getElementById('btn-sync').addEventListener('click', (e) => openSyncPage(e.currentTarget));
 
+// A task moved to another day or time in the calendar (calendar.js):
+// datetime is the new deadline. A repeating task moves this time only, as
+// "This task only" in the form does, so the later ones keep their days.
+// before: the task to put back on Undo (the first of several key presses).
+function rescheduleTask(id, datetime, before = null) {
+  const task = tasks.find(t => t.id === id);
+  if (!task || task.completed || task.datetime === datetime) return false;
+  const original = before || task;
+  const moved = { ...task, datetime };
+  const series = taskRepeat(task);
+  if (series) moved.repeat = { ...task.repeat, keep: series.keep || repeatKeep(task) };
+  tasks = tasks.map(t => t.id === id ? moved : t);
+  clearNotified(id);
+  saveTasks();
+  updateOverdueTasks();
+  applyFilterAndSearch();
+  checkNotifications();
+  showToast(() => t('calendar.moved', { name: moved.name, date: formatDate(datetime) }), 'toast.undo', () => {
+    tasks = tasks.map(t => t.id === id ? original : t);
+    clearNotified(id);
+    saveTasks();
+    updateOverdueTasks();
+    applyFilterAndSearch();
+    checkNotifications();
+    window.calendarUndone?.(original);
+  });
+  return true;
+}
+
 function openHelpPanel(opener, topic) {
   loadGuide().then(() => openHelp(opener, topic), () => showToast(() => t('tour.failed')));
 }
@@ -3520,7 +3597,8 @@ document.addEventListener('keydown', (e) => {
 
   // Delete: the selected tasks in Select mode, else the focused card
   if (e.key === 'Delete') {
-    const row = e.target.closest?.('.task-row');
+    // A card in the list, or a task in the calendar (not a repeat's later date)
+    const row = e.target.closest?.('.task-row, .cv-task:not(.cv-ghost)');
     const ids = selecting ? [...selectedIds] : row ? [row.dataset.id] : [];
     if (!ids.length) return;
     e.preventDefault();
@@ -3529,8 +3607,8 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
-  // S starts or ends Select mode
-  if (e.code === 'KeyS' && (tasks.length || selecting)) {
+  // S starts or ends Select mode (in the list only)
+  if (e.code === 'KeyS' && currentView === 'list' && (tasks.length || selecting)) {
     e.preventDefault();
     setSelectMode(!selecting);
     return;
@@ -3573,6 +3651,8 @@ function init() {
   // Translates the page and draws the list
   applyLanguage();
   lucide.createIcons();
+  // Week or Month, if that was the last view (the list stays hidden)
+  if (currentView !== 'list') setView(currentView, false);
   // A reminder that came due while the app was closed shows now
   checkNotifications();
   // Re-check deadlines every 30s so a task locks itself the moment it
@@ -3581,6 +3661,8 @@ function init() {
   setInterval(() => {
     if (updateOverdueTasks()) applyFilterAndSearch();
     else refreshRelativeTimes();
+    // The calendar's line for the time now
+    window.calendarTick?.();
     checkNotifications();
     checkBackupReminder();
   }, 30000);

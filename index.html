@@ -201,6 +201,12 @@
           <i data-lucide="list-ordered"></i>
           <span data-i18n="ai.plan"></span>
         </button>
+        <!-- View: the list, or a week or month calendar (calendar.js) -->
+        <div class="segmented view-switch" role="group" data-i18n-aria-label="view.label">
+          <button type="button" class="seg-btn" data-view="list" aria-pressed="true"><i data-lucide="list" aria-hidden="true"></i><span data-i18n="view.list"></span></button>
+          <button type="button" class="seg-btn" data-view="week" aria-pressed="false"><i data-lucide="calendar-range" aria-hidden="true"></i><span data-i18n="view.week"></span></button>
+          <button type="button" class="seg-btn" data-view="month" aria-pressed="false"><i data-lucide="calendar-days" aria-hidden="true"></i><span data-i18n="view.month"></span></button>
+        </div>
         <div class="sort-control">
           <span id="sort-label" data-i18n="sort.by"></span>
           <div class="segmented" role="group" aria-labelledby="sort-label">
@@ -212,6 +218,9 @@
 
       <!-- TASK LIST -->
       <section class="task-list" id="task-list"></section>
+
+      <!-- CALENDAR: Week and Month, drawn by calendar.js -->
+      <section class="cal-view" id="cal-view" data-i18n-aria-label="view.calendar" hidden></section>
 
       <!-- CARD MENU: opened from a card's ... button -->
       <div class="task-menu" id="task-menu" role="menu" hidden>
@@ -647,6 +656,10 @@
             <div class="shortcut-row">
               <dt><kbd>Delete</kbd></dt>
               <dd data-i18n="shortcut.delete"></dd>
+            </div>
+            <div class="shortcut-row">
+              <dt><kbd>Alt</kbd> + <kbd dir="ltr">←→↑↓</kbd></dt>
+              <dd data-i18n="shortcut.move"></dd>
             </div>
           </dl>
         </section>

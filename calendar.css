@@ -1,0 +1,986 @@
+/* ─── CALENDAR ────────────────────────────────────────
+   Week and Month (calendar.js), added with it the first time a calendar
+   view opens. Tokens only. Start and end sides, so everything mirrors in
+   Arabic. --hour matches CAL_HOUR in calendar.js. */
+
+.cal-view {
+  --hour: 56px;
+  --times: 52px;
+  min-height: 0;
+}
+
+/* ── Header: Today, arrows, month and year ── */
+
+.cv-head {
+  display: flex;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 12px;
+}
+
+.cv-today-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  background-color: var(--surface);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out, border-color 0.2s ease-out;
+}
+
+.cv-today-btn svg {
+  width: 18px;
+  height: 18px;
+  color: var(--main-tint);
+  transition: transform 0.3s ease-out;
+}
+
+.cv-today-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--main-tint);
+  box-shadow: var(--shadow-md);
+}
+
+.cv-today-btn:hover svg {
+  transform: rotate(calc(-10deg * var(--dir))) scale(1.1);
+}
+
+.cv-today-btn:active {
+  transform: scale(0.96);
+  box-shadow: var(--shadow-sm);
+}
+
+.cv-arrows {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.cv-nav {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--main-tint);
+  cursor: pointer;
+  transition: background-color 0.2s ease-out, transform 0.2s ease-out;
+}
+
+.cv-nav:hover {
+  background-color: var(--hover-tint);
+}
+
+.cv-nav:active {
+  background-color: var(--press-tint);
+  transform: scale(0.92);
+}
+
+/* The arrows point the other way in Arabic and nudge the way they point */
+.cv-nav svg {
+  transform: scaleX(var(--dir));
+  transition: transform 0.2s ease-out;
+}
+
+.cv-prev:hover svg {
+  transform: scaleX(var(--dir)) translateX(-3px);
+}
+
+.cv-next:hover svg {
+  transform: scaleX(var(--dir)) translateX(3px);
+}
+
+.cv-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ── Tasks ── */
+
+.cv-task {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 4px 8px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--main-tint);
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  font-family: var(--font);
+  text-align: start;
+  cursor: pointer;
+  /* A long press moves the task; it doesn't select text */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out, border-color 0.2s ease-out;
+}
+
+.cv-task:hover {
+  z-index: 3;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.cv-task:active {
+  transform: scale(0.97);
+  box-shadow: var(--shadow-sm);
+  transition-duration: 0.1s;
+}
+
+.cv-task:focus-visible {
+  z-index: 3;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.cv-time {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--main-tint);
+  white-space: nowrap;
+}
+
+.cv-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Overdue: the red bar on the start side and the time in red */
+.cv-overdue {
+  border-inline-start-color: var(--status);
+}
+
+.cv-overdue .cv-time {
+  color: var(--status);
+}
+
+/* Completed: muted and struck through, no fading */
+.cv-done {
+  background-color: var(--canvas);
+  border-inline-start-color: var(--line-strong);
+}
+
+.cv-done .cv-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.cv-done .cv-time {
+  color: var(--muted);
+}
+
+/* A repeating task's later day: dashed, with a repeat icon */
+.cv-task.cv-ghost {
+  border-style: dashed;
+  border-color: var(--main-tint);
+  box-shadow: none;
+}
+
+.cv-repeat {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  width: 12px;
+  height: 12px;
+  color: var(--main-tint);
+}
+
+.cv-ghost .cv-name {
+  padding-inline-end: 12px;
+}
+
+/* New tasks rise in */
+.cv-new {
+  animation: rise-in 0.4s ease-out backwards;
+}
+
+/* Being dragged: the copy that follows the pointer, and the place it left */
+.cv-dragging {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.cv-lift {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 200;
+  margin: 0;
+  pointer-events: none;
+  outline: 2px solid var(--main-tint);
+  box-shadow: var(--shadow-lg);
+  scale: 1.04;
+  rotate: calc(-2deg * var(--dir));
+  transition: none;
+}
+
+html:has(.cv-lift),
+html:has(.cv-lift) * {
+  cursor: grabbing !important;
+}
+
+/* The day under a dragged task, and the time it would go to */
+.cv-over {
+  background-color: var(--press-tint) !important;
+  box-shadow: inset 0 0 0 2px var(--main-tint);
+}
+
+.cv-drop {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 5;
+  height: 2px;
+  background-color: var(--main-tint);
+  pointer-events: none;
+}
+
+.cv-drop::after {
+  content: attr(data-time);
+  position: absolute;
+  top: -10px;
+  inset-inline-start: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--main);
+  color: var(--on-main);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+}
+
+/* "+2 more" */
+.cv-more {
+  min-height: 28px;
+  padding: 0 8px;
+  background-color: transparent;
+  border: none;
+  border-radius: 999px;
+  color: var(--main-tint);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease-out, transform 0.15s ease-out;
+}
+
+.cv-more:hover {
+  background-color: var(--hover-tint);
+  transform: translateY(-1px);
+}
+
+.cv-more:active {
+  background-color: var(--press-tint);
+  transform: scale(0.95);
+}
+
+/* ── Week ── */
+
+.cv-week,
+.cv-month {
+  overflow: hidden;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.cv-scroll {
+  max-height: min(64vh, 640px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cv-heads {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: var(--times) repeat(var(--days), minmax(0, 1fr));
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.cv-dayhead {
+  min-height: 62px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background-color: transparent;
+  border: none;
+  border-inline-start: 1px solid var(--line);
+  color: var(--text);
+  font-family: var(--font);
+  cursor: pointer;
+  transition: background-color 0.15s ease-out;
+}
+
+.cv-wd {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cv-num {
+  min-width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  transition: transform 0.2s ease-out, background-color 0.15s ease-out;
+}
+
+.cv-dayhead:hover {
+  background-color: var(--hover-tint);
+}
+
+.cv-dayhead:hover .cv-num {
+  transform: translateY(-2px);
+}
+
+.cv-dayhead:active {
+  background-color: var(--press-tint);
+}
+
+.cv-dayhead:active .cv-num {
+  transform: scale(0.9);
+}
+
+.cv-dayhead[aria-expanded="true"] {
+  box-shadow: inset 0 -3px 0 var(--main-tint);
+}
+
+/* Today: the accent, with a main-colour ring */
+.cv-is-today .cv-num {
+  background-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 2px var(--main-tint);
+}
+
+.cv-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--times) repeat(var(--days), minmax(0, 1fr));
+  /* A line at every hour */
+  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour) - 1px), var(--line) calc(var(--hour) - 1px) var(--hour));
+}
+
+.cv-hours {
+  position: relative;
+}
+
+.cv-hour {
+  position: absolute;
+  inset-inline-end: 6px;
+  transform: translateY(-50%);
+  padding-inline: 2px;
+  background-color: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cv-col {
+  position: relative;
+  border-inline-start: 1px solid var(--line);
+}
+
+.cv-col.cv-is-today {
+  background-color: var(--main-soft);
+}
+
+/* Tasks sit at their time; tasks that meet share the width */
+.cv-slot,
+.cv-more-slot {
+  position: absolute;
+  height: calc(var(--hour) - 6px);
+  inset-inline-start: calc(var(--lane) * 100% / var(--lanes) + 2px);
+  width: calc(100% / var(--lanes) - 4px);
+}
+
+.cv-slot:hover,
+.cv-slot:active {
+  z-index: 3;
+}
+
+.cv-more-slot {
+  border: 1px solid var(--main-tint);
+  border-radius: 10px;
+  background-color: var(--main-soft);
+}
+
+/* The time now in today's column */
+.cv-now {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+  height: 2px;
+  background-color: var(--main-tint);
+  pointer-events: none;
+}
+
+.cv-now::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  inset-inline-start: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--main-tint);
+}
+
+/* Tasks with no date, above the week */
+.cv-tray {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 6px 12px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.cv-tray[hidden] {
+  display: none;
+}
+
+.cv-tray-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cv-tray-title svg {
+  width: 16px;
+  height: 16px;
+  color: var(--main-tint);
+}
+
+.cv-tray-count {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: var(--main-soft);
+  color: var(--main-tint);
+  font-size: 12px;
+  text-align: center;
+}
+
+.cv-tray-list {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 6px 2px;
+  scrollbar-width: thin;
+}
+
+.cv-pill {
+  flex: 0 0 auto;
+  max-width: 220px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+}
+
+/* ── Week on a phone: the week's days, then one day ── */
+
+.cv-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.cv-pick {
+  min-height: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 0;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  font-family: var(--font);
+  cursor: pointer;
+  transition: transform 0.2s ease-out, box-shadow 0.2s ease-out, background-color 0.2s ease-out;
+}
+
+.cv-pick .cv-num {
+  min-width: 28px;
+  height: 28px;
+  font-size: 15px;
+}
+
+.cv-pick:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.cv-pick:active {
+  transform: scale(0.94);
+}
+
+.cv-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--main-tint);
+}
+
+.cv-dot-none {
+  visibility: hidden;
+}
+
+/* The day shown: filled with the main colour */
+.cv-pick[aria-pressed="true"] {
+  background-color: var(--main);
+  border-color: var(--main);
+  color: var(--on-main);
+}
+
+.cv-pick[aria-pressed="true"] .cv-wd {
+  color: var(--on-main);
+}
+
+.cv-pick[aria-pressed="true"] .cv-dot {
+  background-color: var(--on-main);
+}
+
+.cv-pick[aria-pressed="true"]:focus-visible {
+  outline-color: var(--focus);
+}
+
+/* Swipes across the day go to the next or previous one (set on the
+   timeline itself, the element that scrolls) */
+.cv-single,
+.cv-single .cv-scroll {
+  touch-action: pan-y;
+}
+
+/* ── Month ── */
+
+.cv-weekdays,
+.cv-mgrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cv-weekdays {
+  border-bottom: 1px solid var(--line);
+}
+
+.cv-wdh {
+  padding: 8px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cv-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 124px;
+  padding: 4px;
+  border-inline-start: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  transition: background-color 0.15s ease-out;
+}
+
+.cv-cell:nth-child(7n + 1) {
+  border-inline-start: none;
+}
+
+.cv-cell:nth-child(-n + 7) {
+  border-top: none;
+}
+
+.cv-cell:hover {
+  background-color: var(--hover-tint);
+}
+
+.cv-cell:has(.cv-date:active) {
+  background-color: var(--press-tint);
+}
+
+/* Days from the months before and after */
+.cv-out {
+  background-color: color-mix(in srgb, var(--canvas) 70%, var(--surface));
+}
+
+.cv-out .cv-num {
+  color: var(--muted);
+}
+
+.cv-cell.cv-is-today .cv-num {
+  color: var(--on-accent);
+}
+
+/* The day's number; the button covers the whole day, so tapping anywhere
+   opens its list */
+.cv-date {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 6px;
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  color: var(--text);
+  font-family: var(--font);
+  cursor: pointer;
+}
+
+.cv-date:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.cv-cell .cv-num {
+  min-width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+
+.cv-cell:hover .cv-num {
+  transform: translateY(-2px);
+}
+
+.cv-date:active .cv-num {
+  transform: scale(0.9);
+}
+
+/* The day whose list is open */
+.cv-open {
+  background-color: var(--main-soft);
+  box-shadow: inset 0 0 0 2px var(--main-tint);
+}
+
+.cv-chips {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 36px;
+  pointer-events: none;
+}
+
+.cv-chips > * {
+  pointer-events: auto;
+}
+
+.cv-chip {
+  min-height: 28px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+
+.cv-chip .cv-time {
+  font-size: 10.5px;
+}
+
+.cv-chip .cv-name {
+  font-size: 12px;
+}
+
+.cv-chip .cv-repeat {
+  position: static;
+  flex: 0 0 auto;
+}
+
+.cv-chip.cv-ghost .cv-name {
+  padding-inline-end: 0;
+}
+
+.cv-chips .cv-more {
+  align-self: flex-start;
+}
+
+/* On touch the tasks are marks; the day opens its list */
+.cv-marks .cv-chips {
+  gap: 2px;
+  margin-top: 34px;
+}
+
+.cv-marks .cv-chips > * {
+  pointer-events: none;
+}
+
+.cv-mark {
+  display: block;
+  overflow: hidden;
+  padding: 0 4px;
+  border-inline-start: 2px solid var(--main-tint);
+  border-radius: 4px;
+  background-color: var(--main-soft);
+  color: var(--text);
+  line-height: 17px;
+}
+
+.cv-mark .cv-name {
+  display: block;
+  font-size: 10px;
+  text-overflow: clip;
+}
+
+.cv-mark.cv-overdue {
+  border-inline-start-color: var(--status);
+}
+
+.cv-mark.cv-done .cv-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.cv-mark.cv-ghost {
+  border-inline-start-style: dashed;
+}
+
+.cv-rest {
+  padding-inline: 2px;
+  color: var(--main-tint);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* ── A day's list ── */
+
+.cv-daylist {
+  margin-top: 14px;
+  padding: 14px 16px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.cv-daylist[hidden] {
+  display: none;
+}
+
+.cv-dl-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.cv-dl-title {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.cv-dl-count {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: var(--main-soft);
+  color: var(--main-tint);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cv-dl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cv-row {
+  width: 100%;
+  min-height: 52px;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+}
+
+.cv-row .cv-time {
+  min-width: 64px;
+}
+
+.cv-row .cv-name {
+  flex: 1 1 auto;
+  font-size: 14px;
+}
+
+.cv-row .cv-repeat {
+  position: static;
+  flex: 0 0 auto;
+  order: 3;
+}
+
+.cv-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background-color: var(--main-soft);
+  color: var(--main-tint);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cv-label svg {
+  width: 13px;
+  height: 13px;
+}
+
+.cv-dl-empty {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.cv-add-here {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cv-add-here svg {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.25s ease-out;
+}
+
+.cv-add-here:hover svg {
+  transform: rotate(calc(-8deg * var(--dir))) scale(1.1);
+}
+
+/* ── Moving between weeks, months and days ── */
+
+.cv-in-next {
+  animation: cv-in-next 0.3s ease-out;
+}
+
+.cv-in-prev {
+  animation: cv-in-prev 0.3s ease-out;
+}
+
+.cv-in-fade {
+  animation: cv-in-fade 0.25s ease-out;
+}
+
+@keyframes cv-in-next {
+  from { opacity: 0; transform: translateX(calc(28px * var(--dir))); }
+}
+
+@keyframes cv-in-prev {
+  from { opacity: 0; transform: translateX(calc(-28px * var(--dir))); }
+}
+
+@keyframes cv-in-fade {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+/* ── Phones ── */
+
+@media (max-width: 640px) {
+  .cv-head {
+    gap: 6px;
+  }
+
+  .cv-title {
+    font-size: 17px;
+  }
+
+  .cv-today-btn {
+    padding: 0 12px;
+  }
+
+  .cv-scroll {
+    max-height: 62vh;
+  }
+
+  .cal-view {
+    --times: 48px;
+  }
+
+  .cv-cell {
+    min-height: 80px;
+    padding: 2px;
+  }
+
+  .cv-cell .cv-num {
+    min-width: 26px;
+    height: 26px;
+    font-size: 13px;
+  }
+
+  .cv-date {
+    justify-content: center;
+    padding: 4px 0;
+  }
+
+  .cv-marks .cv-chips {
+    margin-top: 32px;
+  }
+
+  .cv-row .cv-label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-lift {
+    rotate: none;
+  }
+}

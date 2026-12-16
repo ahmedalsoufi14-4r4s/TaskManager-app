@@ -22,6 +22,7 @@ A responsive task manager with add/edit/delete, labels, priorities, filtering, s
 - Backup and restore tasks as JSON, with a gentle weekly backup reminder that can be turned off
 - Data persists locally via localStorage
 - Tasks grouped into Overdue / Today / Upcoming / Completed / No date, sorted by deadline or priority
+- List, Week and Month views (remembered; the calendar code loads only when opened): tasks placed by time, no date tasks at the top of the week, today in yellow, up to 3 tasks a day in Month with "+N more", and a day's list on tap. Drag a task to another day or time (press and hold on touch) or press Alt and an arrow key, with Undo. Repeating tasks show on their later days without storing them. Filters and search apply. On phones Week shows one day with a strip of the week, swipes and arrows
 - Empty state with three example tasks to add in one tap
 - Link preview (Open Graph and Twitter tags with a 1200x630 image) for sharing on WhatsApp and elsewhere
 - Relative due times like "in 2 h" or "overdue by 1 day", refreshed every 30 seconds

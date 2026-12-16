@@ -33,6 +33,7 @@ const TOUR_STEPS = [
   { id: 'progress', icon: 'target', target: () => document.querySelector('.stats') },
   { id: 'filters', icon: 'funnel', filters: true, target: () => filterBar },
   { id: 'sort', icon: 'arrow-down-up', target: () => document.querySelector('.sort-control') },
+  { id: 'views', icon: 'calendar-days', target: () => document.querySelector('.view-switch') },
   { id: 'plan', icon: 'list-ordered', ai: true, target: () => document.getElementById('btn-ai-plan') },
   { id: 'search', icon: 'search', search: true, target: () => searchBar },
   { id: 'smart', icon: 'sparkles', search: true, target: () => document.getElementById('btn-smart') },
@@ -264,7 +265,10 @@ function runTour({ opener = null, samples = false, basics = false } = {}) {
     selection: [...selectedIds],
     selecting,
     filters: null,
+    view: currentView,
   };
+  // The steps point at the list, so Week or Month waits until the end
+  if (currentView !== 'list') setView('list', false);
   setSelectMode(false);
   closeTaskMenu(false);
   if (modalOverlay.classList.contains('active')) closeModal();
@@ -591,6 +595,7 @@ function endTour(finished) {
   searchBar.classList.toggle('active', saved.searchBar);
   removeTourSamples();
   tourSelect([...selectedIds], saved.selecting);
+  if (saved.view !== 'list') setView(saved.view, false);
   window.scrollTo({ top: saved.scroll, behavior: 'instant' });
 
   const asideOpen = asideOverlay.classList.contains('active');
@@ -610,7 +615,7 @@ function endTour(finished) {
 
 // The tour's explanations as topics (the shortcuts get their own list)
 const HELP_TOPICS = TOUR_STEPS.filter(step => step.id !== 'shortcuts' && step.id !== 'help');
-const HELP_TIPS = ['quick', 'open', 'longpress', 'locked', 'nodate', 'repeat', 'checklist', 'stats', 'new', 'undo', 'label', 'sync', 'backup'];
+const HELP_TIPS = ['quick', 'open', 'longpress', 'locked', 'nodate', 'repeat', 'checklist', 'stats', 'calendar', 'new', 'undo', 'label', 'sync', 'backup'];
 // Keys (written as is, or a name from i18n.js) and what they do
 const HELP_KEYS = [
   [['N'], 'shortcut.new'],
