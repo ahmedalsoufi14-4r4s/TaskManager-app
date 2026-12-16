@@ -64,6 +64,7 @@ node test15.mjs                 # long suites take parts, listed in the comment 
 | `ai-eval.mjs`, `ai-testset.mjs` | Real calls to the deployed Worker with a test set of phrases, scored per field |
 | `smart-smoke.mjs`, `semantic-*.mjs` | A quick look at smart search and its test data |
 | `docs-shots.mjs` | Makes the README screenshots in `docs/images/` |
+| `usability.mjs` | A first-time user walk through on the live site (phone and desktop, English and Arabic) for `docs/USABILITY.md`. Counts taps and notes problems, not a pass or fail suite |
 | `lh-run.sh` | Lighthouse on the live site |
 | `tools/` | Not tests: `icon.svg` and the scripts that draw `icons/icon-*.png` and the link preview image `icons/og-image.png` |
 | `lib.mjs`, `run.mjs`, `serve.mjs` | Shared helpers, the runner and the static server |

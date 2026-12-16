@@ -1722,6 +1722,8 @@ checklistEl.addEventListener('animationend', (e) => {
 });
 
 function openModal(task = null) {
+  // A message from before must not sit on top of the form
+  hideToast();
   modalOpener = document.activeElement;
   editingId = task ? task.id : null;
   editingCompleted = task ? task.completed : false;
@@ -2505,6 +2507,7 @@ function openTaskMenu(button) {
     return;
   }
   closeTaskMenu(false);
+  hideToast();
   menuTaskId = id;
   menuButton = button;
   renderTaskMenu();
@@ -2978,6 +2981,7 @@ const btnCloseAside = document.getElementById('btn-close-aside');
 
 // Focus moves into the menu when it opens and back to its button on close
 function openAside() {
+  hideToast();
   loadSmart();
   asideOverlay.classList.remove('leaving');
   asideOverlay.classList.add('active');

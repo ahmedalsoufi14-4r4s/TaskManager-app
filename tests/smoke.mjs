@@ -228,6 +228,37 @@ scenario('complete-delete-undo', async ck => {
   await context.close();
 });
 
+// ── Form buttons and messages stay reachable ──
+scenario('reachable', async ck => {
+  const seed = [task('a', 'First task', '2027-01-20T15:00'), task('b', 'Second task', '2027-01-23T09:00')];
+  for (const [name, viewport, mobile] of [['phone', { width: 375, height: 700 }, true], ['desktop', { width: 1280, height: 600 }, false]]) {
+    const { context, page, errors } = await open({ seed, viewport, mobile });
+    await openForm(page);
+    const inView = sel => page.$eval(sel, el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+    ck(name + ': Save and Cancel are in view without scrolling the form', await inView('#btn-save') && await inView('#btn-cancel'));
+    await page.fill('#input-name', 'Long form');
+    await page.$eval('#modal-overlay .modal', el => { el.scrollTop = el.scrollHeight; });
+    ck(name + ': and still in view at the bottom of the form', await inView('#btn-save'));
+    await closeForm(page);
+    // A message from before does not sit on top of the card menu or the form
+    await page.click(`${row('a')} .task-checkbox`);
+    ck(name + ': completing shows a message', await hasToast(page));
+    await page.click(`${row('b')} .task-more`);
+    await calm(page);
+    ck(name + ': opening a card menu hides it', await page.$eval('#toast', el => !el.classList.contains('active')));
+    const free = await page.$eval('[data-action="delete"]', el => { const r = el.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el.contains(top); });
+    ck(name + ': so Delete in the menu can be tapped', free);
+    await page.keyboard.press('Escape');
+    await page.click(`${row('a')} .task-checkbox`);
+    await hasToast(page);
+    await openForm(page);
+    await calm(page);
+    ck(name + ': opening the form hides it too', await page.$eval('#toast', el => !el.classList.contains('active')));
+    ck(name + ': no console errors', errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
+});
+
 // ── Checklist ──
 scenario('checklist', async ck => {
   const seed = [

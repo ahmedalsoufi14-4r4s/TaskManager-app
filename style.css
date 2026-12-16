@@ -828,7 +828,8 @@ html[lang="ar"] .welcome-text {
   border-radius: 22px;
   width: 100%;
   max-width: 480px;
-  padding: 28px;
+  --modal-pad: 28px;
+  padding: var(--modal-pad);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -1700,6 +1701,17 @@ html[lang="ar"] .welcome-text {
   justify-content: flex-end;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+/* The task form is long: Save and Cancel stay in view while it scrolls */
+#modal-overlay .modal-footer {
+  position: sticky;
+  bottom: calc(var(--modal-pad) * -1);
+  z-index: 2;
+  margin: 0 calc(var(--modal-pad) * -1) calc(var(--modal-pad) * -1);
+  padding: 14px var(--modal-pad) var(--modal-pad);
+  background-color: var(--surface);
+  border-top: 1px solid var(--line);
 }
 
 /* ── Buttons ──
@@ -4227,7 +4239,7 @@ kbd {
   }
 
   .modal {
-    padding: 20px;
+    --modal-pad: 20px;
     border-radius: 18px;
   }
 
