@@ -1,0 +1,42 @@
+name: smoke tests
+
+# Runs the key browser checks (tests/smoke.mjs) on every push
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      # The tests drive the Chrome that is installed on the runner
+      - name: Chrome version
+        run: google-chrome --version
+
+      - name: Install test dependencies
+        working-directory: tests
+        run: npm ci
+
+      - name: Run smoke tests
+        working-directory: tests
+        run: node run.mjs smoke
+
+      - name: Keep the logs when a check fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-logs
+          path: tests/logs
+          retention-days: 7

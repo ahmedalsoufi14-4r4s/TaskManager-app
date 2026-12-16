@@ -1,0 +1,6 @@
+node_modules/
+# files the suites write: logs, downloads, screenshots, browser profiles
+out/
+logs/
+# the service-worker test serves a changed copy of sw.js from here
+sw-override-*.js

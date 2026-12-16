@@ -111,16 +111,18 @@ When you change a cached file, raise the version in `CACHE_NAME` in `sw.js`, and
 
 ## Tests
 
-The tests are Playwright scripts that live in a separate folder next to this one, `task-manager-tests/`, and are not part of this repository. They serve the app under `/TaskManager-app/` like GitHub Pages and run in Chrome. From that folder:
+The tests are Playwright scripts in [tests/](tests/). They serve the app under `/TaskManager-app/` like GitHub Pages and run in the Chrome you have installed. A GitHub Actions workflow runs the smoke tests on every push. To run them yourself:
 
 ```sh
+cd tests
+npm ci
 node run.mjs smoke            # quick check of the main paths, under a minute
 node run.mjs test15 smoke     # one suite plus the quick check
 node run.mjs full             # every suite, more than 2,000 checks
 node run.mjs real-model       # the real 138 MB smart search model, on its own
 ```
 
-The runner runs suites side by side and prints only a summary and the failures. Tests check behaviour, run dates on a fake clock, and use a small stand-in for the smart search model. The approach is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#testing).
+The runner runs suites side by side and prints only a summary and the failures. See [tests/README.md](tests/README.md) for every suite, the settings and how the tests are written. Tests check behaviour, run dates on a fake clock, and use a small stand-in for the smart search model. The approach is described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#testing).
 
 ## Privacy
 

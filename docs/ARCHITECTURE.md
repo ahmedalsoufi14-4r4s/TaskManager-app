@@ -329,10 +329,10 @@ Optional search by meaning, in English and Arabic, entirely on the device.
 
 ## Testing
 
-The test suites are Playwright scripts (`playwright-core` with Chrome) that live in a separate folder next to the repository, `task-manager-tests/`, and are not part of it. They serve the app under `/TaskManager-app/` like GitHub Pages does.
+The test suites are Playwright scripts (`playwright-core` with Chrome) in [tests/](../tests/). They serve the app under `/TaskManager-app/` like GitHub Pages does.
 
 - **Runner.** `node run.mjs <suites>` runs suites side by side and prints only a summary and the failures. Examples: `node run.mjs test15 smoke` for a change plus the quick check, `node run.mjs full` for everything.
-- **Smoke.** `smoke` is a quick check of the main paths, under a minute. It runs after every change.
+- **Smoke.** `smoke` is a quick check of the main paths, under a minute. It runs after every change, and a GitHub Actions workflow (`.github/workflows/smoke.yml`) runs it on every push.
 - **Suites by feature.** About twenty suites (`test2` to `test18`, and others) each cover one area: add and edit, repeat rules, checklists, sync, statistics, the calendar, the tour, the look of the app and more. A full run is over 2,000 checks.
 - **Behaviour, not numbers.** Tests check what the app does, not exact counts, pixel positions, cache versions or fixed waits. A helper waits until the page has stopped moving before checking.
 - **Fake clock.** Tests that depend on dates run on Playwright's fake clock, so they give the same result on any day.
@@ -340,4 +340,4 @@ The test suites are Playwright scripts (`playwright-core` with Chrome) that live
 - **Worker checks.** The Worker has unit-style checks for its request validation, plus evals against the real Claude API, run only for the phrases a change affects.
 - **Looks.** Checks cover colour tokens, contrast (WCAG AA), tap target sizes, focus states, motion with reduced motion on, and layout in English and Arabic on phone and desktop widths.
 - **Performance.** Lighthouse runs only when a change could affect load speed.
-- **Screenshots.** The README images are made by a Playwright script (`docs-shots.mjs` in the tests folder) with sample tasks on a fixed clock.
+- **Screenshots.** The README images are made by a Playwright script (`tests/docs-shots.mjs`) with sample tasks on a fixed clock.
