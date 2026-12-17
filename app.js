@@ -424,6 +424,7 @@ function renderTasks(filtered = tasks, related = []) {
   lastRelated = new Set(related.map(task => task.id));
   taskListEl.classList.toggle('selecting', selecting);
   followTaskMenu();
+  showHints();
 }
 
 // One header per group, only for groups that have tasks. The icon comes
@@ -520,6 +521,48 @@ function renderTaskRow(task, related = false) {
 
   return row;
 }
+
+// ─── FIRST-USE HINTS ─────────────────────────────────
+// A first visit gets two short hints: under the quick add bar, and above the
+// list (with a ring on the first box). Each is gone for good after first use
+// or with its close button. Anyone who already has tasks, or has seen the
+// welcome card, never gets them. Stored as hintAdd and hintCard.
+const hintEls = { Add: document.getElementById('hint-add'), Card: document.getElementById('hint-card') };
+const hintOn = name => localStorage.getItem('hint' + name) === 'on';
+
+function initHints() {
+  const first = localStorage.getItem('tour') === null && !tasks.length;
+  ['Add', 'Card'].forEach(name => {
+    if (localStorage.getItem('hint' + name) === null) localStorage.setItem('hint' + name, first ? 'on' : 'done');
+  });
+}
+
+function endHint(name) {
+  if (!hintOn(name)) return;
+  localStorage.setItem('hint' + name, 'done');
+  showHints();
+}
+
+function showHints() {
+  const real = tasks.some(task => !task.sample);
+  if (hintOn('Add') && real) localStorage.setItem('hintAdd', 'done');
+  hintEls.Add.hidden = !hintOn('Add');
+  hintEls.Card.hidden = !(hintOn('Card') && real);
+  // On phones the round + also gets its label while a hint is showing
+  document.documentElement.classList.toggle('hints-on', !hintEls.Add.hidden || !hintEls.Card.hidden);
+  taskListEl.querySelectorAll('.hint-ring').forEach(box => box.classList.remove('hint-ring'));
+  if (hintEls.Card.hidden) return;
+  const box = [...taskListEl.querySelectorAll('.task-row')]
+    .filter(row => !tasks.find(task => task.id === row.dataset.id)?.sample)
+    .map(row => row.querySelector('.task-checkbox:not(:checked):not(:disabled)'))
+    .find(Boolean);
+  if (box) box.classList.add('hint-ring');
+}
+
+document.addEventListener('click', (e) => {
+  const close = e.target.closest('.hint-close');
+  if (close) endHint(close.dataset.hint);
+});
 
 // ─── CARD CHECKLIST ──────────────────────────────────
 // A chip with the progress ("2/5" and a small bar) opens the items under
@@ -2265,6 +2308,7 @@ function rowFor(id) {
 function openTask(id) {
   const task = tasks.find(t => t.id === id);
   if (!task) return;
+  endHint('Card');
   rowFor(id)?.querySelector('.task-name').focus({ preventScroll: true });
   openModal(task);
 }
@@ -2367,6 +2411,7 @@ taskListEl.addEventListener('change', (e) => {
     return;
   }
   if (!e.target.classList.contains('task-checkbox')) return;
+  endHint('Card');
   const id = e.target.closest('.task-row').dataset.id;
   if (e.target.checked) {
     completeTasks([id]);
@@ -2508,6 +2553,7 @@ function openTaskMenu(button) {
   }
   closeTaskMenu(false);
   hideToast();
+  endHint('Card');
   menuTaskId = id;
   menuButton = button;
   renderTaskMenu();
@@ -3651,6 +3697,7 @@ window.addEventListener('scroll', () => {
 
 function init() {
   loadTasks();
+  initHints();
   updateOverdueTasks();
   // Translates the page and draws the list
   applyLanguage();

@@ -136,6 +136,13 @@
         <span class="sr-only" id="ai-quick-status" role="status"></span>
       </div>
 
+      <!-- FIRST-USE HINTS: for a first visitor, gone after first use (app.js) -->
+      <div class="info-box first-hint" id="hint-add" role="note" hidden>
+        <i data-lucide="lightbulb" aria-hidden="true"></i>
+        <span data-i18n="hint.add"></span>
+        <button type="button" class="hint-close" data-hint="Add" data-i18n-title="hint.hide" data-i18n-aria-label="hint.hide"><i data-lucide="x" aria-hidden="true"></i></button>
+      </div>
+
       <!-- SEARCH BAR -->
       <div class="search-bar" id="search-bar">
         <i data-lucide="search"></i>
@@ -214,6 +221,12 @@
             <button type="button" class="seg-btn" data-sort="priority" aria-pressed="false" data-i18n="sort.priority"></button>
           </div>
         </div>
+      </div>
+
+      <div class="info-box first-hint" id="hint-card" role="note" hidden>
+        <i data-lucide="lightbulb" aria-hidden="true"></i>
+        <span data-i18n="hint.card"></span>
+        <button type="button" class="hint-close" data-hint="Card" data-i18n-title="hint.hide" data-i18n-aria-label="hint.hide"><i data-lucide="x" aria-hidden="true"></i></button>
       </div>
 
       <!-- TASK LIST -->
@@ -520,6 +533,14 @@
           </button>
         </div>
 
+        <!-- PRIVACY: said once, plainly -->
+        <section class="aside-section">
+          <p class="info-box privacy-note">
+            <i data-lucide="lock" aria-hidden="true"></i>
+            <span><b data-i18n="privacy.title"></b><span data-i18n="privacy.line"></span></span>
+          </p>
+        </section>
+
         <!-- STATISTICS: the page is loaded when it is first opened (stats.js) -->
         <section class="aside-section">
           <button type="button" class="menu-row" id="btn-stats">
@@ -710,6 +731,12 @@
         </svg>
         <h2 class="modal-title welcome-title" id="welcome-title" data-i18n="welcome.title"></h2>
         <p class="welcome-text" id="welcome-text" data-i18n="welcome.text"></p>
+
+        <!-- What stays on the device -->
+        <p class="info-box welcome-privacy">
+          <i data-lucide="lock" aria-hidden="true"></i>
+          <span data-i18n="privacy.line"></span>
+        </p>
 
         <div class="pref-row welcome-samples">
           <div class="pref-text">

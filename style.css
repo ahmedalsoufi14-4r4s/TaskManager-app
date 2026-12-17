@@ -3665,6 +3665,82 @@ html:not(.speech) .ai-mic {
   animation: bob 0.9s ease-in-out;
 }
 
+/* Privacy line: on the welcome card and at the top of the menu */
+.welcome-privacy {
+  align-self: stretch;
+  text-align: start;
+  margin: 0;
+}
+
+.privacy-note {
+  margin: 0;
+}
+
+.privacy-note b {
+  display: block;
+  font-weight: 700;
+  color: var(--main-tint);
+}
+
+/* First-use hints: a short tip with a close button. They are shown only to
+   a first visitor and are removed after first use (app.js). */
+.first-hint {
+  align-items: center;
+  margin: 10px 0 12px;
+}
+
+.first-hint[hidden] {
+  display: none;
+}
+
+.first-hint > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.hint-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin-block: -12px;
+  margin-inline: 0 -8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: var(--main-tint);
+  cursor: pointer;
+  transition: background-color 0.2s ease-out, transform 0.15s ease-out;
+}
+
+.hint-close svg {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.hint-close:hover {
+  background-color: var(--main-soft);
+  transform: scale(1.08);
+}
+
+.hint-close:active {
+  transform: scale(0.94);
+}
+
+.hint-close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The first box that can be ticked: a ring (no motion, so it never replays
+   when the list redraws) */
+.task-checkbox.hint-ring {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--main-tint) 28%, transparent);
+}
+
 .pref-row select {
   min-height: 44px;
   background-color: var(--surface);
@@ -4138,6 +4214,20 @@ kbd {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  /* While a first-use hint shows, the round + says what it does */
+  .hints-on .btn-add {
+    width: auto;
+    padding-inline: 18px 22px;
+  }
+
+  .hints-on .btn-add-text {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
   }
 
   .selecting .btn-add {

@@ -28,7 +28,7 @@ Severity: 1 cosmetic, 2 minor, 3 major (fix soon), 4 blocker. There are no sever
 | U1 | 6 Recognition rather than recall | Add and Edit task form, phone and desktop | 3 | Save and Cancel sit at the end of the form and scroll out of view. A first-time user sees no way to finish until they scroll. Only an unmarked Enter in the name field saves. | Keep Save and Cancel visible at the bottom of the form while it scrolls. | Fixed |
 | U2 | 3 User control and freedom | Messages (toasts) on phone | 3 | A message stays 6 s on top of whatever is open: the card menu, the form, the side menu and the example chips. After ticking a task, the Delete row of the next card menu was covered, so the tap waited about 5 s. The tour hint after Skip covers the first example chip and the form. | Close the message when the card menu, the form or the side menu opens. | Fixed |
 | U3 | 5 Error prevention | Add and Edit task form | 2 | Escape, the X or a tap outside closes the form and drops what was typed, with no warning. | Ask before closing a form with changes, or keep the draft until Cancel. | Open |
-| U4 | 6 Recognition rather than recall | Quick add bar on a phone | 2 | The button that opens the full form is an icon only on a phone (the label shows on desktop). | Keep a short label, or show a hint the first time. | Open |
+| U4 | 6 Recognition rather than recall | Quick add bar on a phone | 2 | The button that opens the full form is an icon only on a phone (the label shows on desktop). | Keep a short label, or show a hint the first time. | Partly fixed: the round Add task button shows its label while a first-use hint is showing (see feedback below). The sliders icon on a phone is still icon only. |
 | U5 | 1 Visibility of system status | After saving from the form | 2 | The form shows no "added" message. The only message after the first save is the tour hint, which is about something else. The quick add bar does confirm. | Show "Task added" with Edit and Undo after a form save too. | Open |
 | U6 | 2 Match with the real world | Date field | 2 | The date is typed as DD/MM/YYYY even for an English (US) browser, where people expect month first. The label says so and the calendar and the Today, Tomorrow and Next week buttons avoid typing. | Follow the browser's date order, or show the date in words as it is typed. | Open |
 | U7 | 1 Visibility of system status | Messages | 2 | A message disappears after 6 s and does not wait while the pointer is over it or it has focus. Undo is the only way to recover, so a slow reader can miss it. | Pause the timer on hover and focus, and give a longer time when there is an Undo. | Open |
@@ -47,11 +47,47 @@ Severity: 1 cosmetic, 2 minor, 3 major (fix soon), 4 blocker. There are no sever
 - The language button names the other language in its own script and switching keeps every task (heuristics 2 and 4).
 - Targets are at least 44 px, the layout never scrolls sideways, and Arabic is mirrored fully.
 
-## Fixes in this change
+## Fixes after the review
 
 - U1: Save and Cancel stay at the bottom of the task form (`#modal-overlay .modal-footer` in style.css). The dialog padding moved to a `--modal-pad` value so the bar can reach the edges.
 - U2: `hideToast()` runs when the form, a card menu or the side menu opens (app.js).
 - Smoke has a new scenario, `reachable`, that checks both on a phone and a desktop: Save is in view, a message is closed when a card menu or the form opens, and the Delete row can be tapped.
+
+## Feedback from three first-time users
+
+Three people tried the app. They found it hard at first and did not know what to do until it was explained in person. After that they could do everything. They liked that their data stays on their own device and is not sent anywhere.
+
+What this tells us:
+
+- The review above looked at how many steps each task takes. This feedback is about the step before: knowing what to do first. The first screen did not say. A welcome card covered it, and behind it the quick add bar, the Add task button and the card controls (tick box, three dots) had no words that said what they do.
+- Privacy is a real strength for these users, but the app said it only low in the menu (under Backup) and in the README. Nobody saw it before they had to be told.
+
+### What changed
+
+The aim was to remove the need for an explanation without adding another tour.
+
+| Change | Where | Detail |
+| --- | --- | --- |
+| Quick add hint | Under the quick add bar | One short tip: type a task and press Enter, add a day or time to set a deadline. It goes away for good when the first task is added, or with its close button. |
+| Card hint | Above the list, after the first task | Tick the box when a task is done, tap a task to change it, or use the three dots. A ring marks the first box that can be ticked (no motion, so it never replays when the list redraws). It goes away after the first tick, card tap or menu, or with its close button. |
+| Labelled Add button on phones | Bottom corner | While a hint is showing, the round + shows the words "Add task". It goes back to round afterwards. |
+| Privacy line on the welcome card | First screen | "Your tasks are stored only on this device. Nothing about them is sent anywhere unless you turn on AI features or sync." with a lock icon. |
+| Privacy note in the menu | Top of the menu | Same line under the title "Private by default". |
+
+Rules for the hints:
+
+- They are for a first visit only. Anyone who already has tasks, or has already seen the welcome card, never gets them, so existing users see no change.
+- They are plain text with a close button of 44 px, work in English and Arabic, and need no extra tap to go away.
+- They are stored as two small settings (`hintAdd` and `hintCard`). Task data is unchanged.
+- The privacy line says "nothing about them is sent". Smart search still downloads its model once, which sends no task text, and the download prompt and the README explain that.
+
+Checked by a new smoke scenario, `first-visit`, on a phone in English and Arabic: the privacy line on the welcome card and in the menu, both hints appearing and ending at the right time, the ring, the close button size, the labelled button, and no hints for an existing user.
+
+### Still to watch
+
+- Ask the same three people to try the first screen again without an explanation, and note where they hesitate.
+- The tour offer toast after Skip can still sit over the empty-state text for a few seconds (see U2).
+- The sliders icon in the quick add bar is still icon only on a phone.
 
 ## Not covered
 

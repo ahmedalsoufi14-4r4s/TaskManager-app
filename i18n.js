@@ -297,6 +297,11 @@ const STRINGS = {
     'empty.example1': 'Gym tomorrow 7pm',
     'empty.example2': 'Call mom today',
     'empty.example3': 'Read 20 pages',
+    'privacy.title': 'Private by default',
+    'privacy.line': 'Your tasks are stored only on this device. Nothing about them is sent anywhere unless you turn on AI features or sync.',
+    'hint.add': 'Type a task and press Enter. Add a day or time, like “tomorrow 7pm”, to set a deadline.',
+    'hint.card': 'Tick the box when a task is done. Tap a task to change it, or the three dots for more.',
+    'hint.hide': 'Hide this tip',
     'empty.filtered': 'No tasks match your filters',
 
     'task.locked': 'Deadline passed — locked',
@@ -940,6 +945,11 @@ const STRINGS = {
     'empty.example1': 'النادي بكرة 7 مساءً',
     'empty.example2': 'الاتصال بأمي اليوم',
     'empty.example3': 'قراءة 20 صفحة',
+    'privacy.title': 'خاص افتراضيًا',
+    'privacy.line': 'مهامك محفوظة على هذا الجهاز فقط. لا يُرسَل أي شيء عنها إلى أي مكان ما لم تفعّل ميزات الذكاء الاصطناعي أو المزامنة.',
+    'hint.add': 'اكتب مهمة ثم اضغط مفتاح الإدخال. أضف يومًا أو وقتًا، مثل «بكرة 7 مساءً»، لتحديد موعد نهائي.',
+    'hint.card': 'علّم المربع عند إنجاز المهمة. اضغط على المهمة لتعديلها، أو على النقاط الثلاث للمزيد.',
+    'hint.hide': 'إخفاء هذه النصيحة',
     'empty.filtered': 'لا توجد مهام مطابقة للتصفية',
 
     'task.locked': 'انتهى الموعد، المهمة مقفلة',

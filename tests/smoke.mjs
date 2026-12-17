@@ -228,6 +228,59 @@ scenario('complete-delete-undo', async ck => {
   await context.close();
 });
 
+// ── First visit: privacy line and first-use hints ──
+scenario('first-visit', async ck => {
+  const fresh = async (locale, viewport = { width: 375, height: 800 }, mobile = true) => {
+    const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale, timezoneId: 'Asia/Riyadh' });
+    const errors = [];
+    const page = await context.newPage();
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE);
+    await page.waitForSelector('#welcome-overlay.active');
+    return { context, page, errors };
+  };
+  const shown = (page, sel) => page.$eval(sel, el => !el.hidden && el.checkVisibility()).catch(() => false);
+  const { context, page, errors } = await fresh('en-GB');
+  const welcome = await page.textContent('.welcome-privacy');
+  ck('the welcome card says tasks stay on this device', /only on this device/.test(welcome) && /AI features or sync/.test(welcome), welcome);
+  await page.click('#btn-welcome-skip');
+  ck('a first visit shows the hint under the quick add bar', await shown(page, '#hint-add'));
+  ck('and no card hint before there is a task', !(await shown(page, '#hint-card')));
+  ck('on a phone the round Add task button shows its label', await page.$eval('.btn-add-text', el => el.getBoundingClientRect().width > 20));
+  await page.fill('#ai-quick-input', 'Gym tomorrow 7pm');
+  await page.keyboard.press('Enter');
+  ck('the first task ends the quick add hint', await until(page, () => document.querySelector('.task-row') && document.getElementById('hint-add').hidden));
+  ck('the card hint shows, with a ring on the first box', await shown(page, '#hint-card') && !!(await page.$('.task-checkbox.hint-ring')));
+  await page.click('.task-checkbox');
+  ck('ticking a box ends the card hint for good', await until(page, () => document.getElementById('hint-card').hidden && !document.querySelector('.hint-ring')));
+  ck('the label goes back to a round button', await page.$eval('.btn-add-text', el => el.getBoundingClientRect().width < 5));
+  await page.reload();
+  await page.waitForSelector('.task-row');
+  ck('and neither hint comes back after a reload', !(await shown(page, '#hint-add')) && !(await shown(page, '#hint-card')));
+  await page.click('#btn-menu');
+  const note = await page.textContent('.privacy-note');
+  ck('the menu says tasks stay on this device', /Private by default/.test(note) && /only on this device/.test(note), note);
+  ck('no console errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+
+  // Arabic, and the close button
+  const ar = await fresh('ar-SA');
+  ck('Arabic: the welcome card says it too', /هذا الجهاز فقط/.test(await ar.page.textContent('.welcome-privacy')));
+  await ar.page.click('#btn-welcome-skip');
+  ck('Arabic: the hint is shown', await shown(ar.page, '#hint-add') && /اكتب مهمة/.test(await ar.page.textContent('#hint-add')));
+  const size = await ar.page.$eval('#hint-add .hint-close', el => { const r = el.getBoundingClientRect(); return [r.width, r.height]; });
+  ck('its close button is at least 44 px', size[0] >= 44 && size[1] >= 44, size.join('x'));
+  await ar.page.click('#hint-add .hint-close');
+  ck('the close button hides it and it stays hidden', !(await shown(ar.page, '#hint-add')) && await ar.page.evaluate(() => localStorage.getItem('hintAdd')) === 'done');
+  ck('Arabic: no console errors', ar.errors.length === 0, ar.errors.join(' | '));
+  await ar.context.close();
+
+  // People who already have tasks never see the hints
+  const old = await open({ seed: [task('a', 'Old task', '2027-01-21T09:00')] });
+  ck('an existing user gets no hints', !(await shown(old.page, '#hint-add')) && !(await shown(old.page, '#hint-card')) && !(await old.page.$('.hint-ring')));
+  await old.context.close();
+});
+
 // ── Form buttons and messages stay reachable ──
 scenario('reachable', async ck => {
   const seed = [task('a', 'First task', '2027-01-20T15:00'), task('b', 'Second task', '2027-01-23T09:00')];
