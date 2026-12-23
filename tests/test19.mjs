@@ -565,6 +565,23 @@ if (run('looks')) {
   await context.close();
 }
 
+// Narrow phones: the title stays on one line and the header buttons stay 44 px
+if (run('looks')) {
+  for (const lang of ['en', 'ar']) for (const width of [360, 320]) {
+    const { context, page } = await open({ lang, viewport: { width, height: 800 }, mobile: true });
+    await calm(page, 300);
+    const r = await page.evaluate(() => {
+      const t = document.querySelector('.app-title'), rg = document.createRange();
+      rg.selectNodeContents(t);
+      const lines = new Set([...rg.getClientRects()].map(x => Math.round(x.top))).size;
+      const small = [...document.querySelectorAll('.header .header-btn, .header .lang-btn')].filter(b => { const q = b.getBoundingClientRect(); return q.width < 43.5 || q.height < 43.5; }).length;
+      return { lines, small, fits: rg.getBoundingClientRect().width <= t.getBoundingClientRect().width + 1, wide: document.documentElement.scrollWidth > innerWidth };
+    });
+    check(`looks: ${lang} ${width}px, title on one line, buttons 44px, no sideways scroll`, r.lines === 1 && r.small === 0 && r.fits && !r.wide, JSON.stringify(r));
+    await context.close();
+  }
+}
+
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 const failed = results.filter(r => r.startsWith('FAIL')).length;

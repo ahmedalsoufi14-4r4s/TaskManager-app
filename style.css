@@ -4418,6 +4418,38 @@ kbd {
   }
 }
 
+/* Narrow phones: the title stays on one line, buttons stay 44 px wide */
+@media (max-width: 380px) {
+  .app-title {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+
+  .header-btn {
+    width: 44px;
+  }
+
+  .lang-btn {
+    margin-inline: 0;
+    padding: 0 8px;
+  }
+}
+
+@media (max-width: 340px) {
+  .header {
+    padding-inline: 10px 2px;
+  }
+
+  .app-title {
+    font-size: 12.5px;
+  }
+
+  .lang-btn {
+    padding: 0 5px;
+    font-size: 12px;
+  }
+}
+
 @keyframes sheet-in {
   from { transform: translateY(100%); }
 }
