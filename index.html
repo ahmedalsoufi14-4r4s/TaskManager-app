@@ -70,6 +70,11 @@
           <i data-lucide="filter"></i>
           <span class="header-caption" data-i18n="header.filter.short" aria-hidden="true"></span>
         </button>
+        <!-- Help mode: tap anything to see its tip (tips.js) -->
+        <button class="icon-btn header-btn help-toggle" id="btn-help-mode" type="button" data-help-toggle aria-pressed="false" data-i18n-aria-label="tip.helpMode.n">
+          <i data-lucide="circle-help"></i>
+          <span class="header-caption" data-i18n="header.helpMode.short" aria-hidden="true"></span>
+        </button>
         <button class="lang-btn" id="btn-lang" type="button" data-i18n-title="lang.switch" data-i18n-aria-label="lang.switch"></button>
         <button class="icon-btn header-btn" id="btn-menu" data-i18n-title="header.menu" data-i18n-aria-label="header.menu">
           <i data-lucide="menu"></i>
@@ -278,9 +283,14 @@
 
         <div class="modal-header">
           <h2 class="modal-title" id="modal-title"></h2>
-          <button class="icon-btn" id="btn-close-modal" data-i18n-title="modal.close" data-i18n-aria-label="modal.close">
-            <i data-lucide="x"></i>
-          </button>
+          <span class="header-btns">
+            <button class="icon-btn help-toggle" type="button" data-help-toggle aria-pressed="false" data-i18n-aria-label="tip.helpMode.n">
+              <i data-lucide="circle-help"></i>
+            </button>
+            <button class="icon-btn" id="btn-close-modal" data-i18n-title="modal.close" data-i18n-aria-label="modal.close">
+              <i data-lucide="x"></i>
+            </button>
+          </span>
         </div>
 
         <div class="modal-body">
@@ -528,9 +538,14 @@
 
         <div class="aside-header">
           <h2 class="aside-title" data-i18n="menu.title"></h2>
-          <button class="icon-btn" id="btn-close-aside" data-i18n-title="menu.close" data-i18n-aria-label="menu.close">
-            <i data-lucide="x"></i>
-          </button>
+          <span class="header-btns">
+            <button class="icon-btn help-toggle" type="button" data-help-toggle aria-pressed="false" data-i18n-aria-label="tip.helpMode.n">
+              <i data-lucide="circle-help"></i>
+            </button>
+            <button class="icon-btn" id="btn-close-aside" data-i18n-title="menu.close" data-i18n-aria-label="menu.close">
+              <i data-lucide="x"></i>
+            </button>
+          </span>
         </div>
 
         <!-- PRIVACY: said once, plainly -->
@@ -585,6 +600,18 @@
               <option value="dark" data-i18n="theme.dark"></option>
               <option value="light" data-i18n="theme.light"></option>
             </select>
+          </div>
+
+          <!-- Tips on hover and long-press (tips.js) -->
+          <div class="pref-row">
+            <div class="pref-text">
+              <label class="pref-label" for="pref-tips" data-i18n="menu.tips"></label>
+              <span class="pref-hint" id="tips-hint" data-i18n="menu.tipsHint"></span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="pref-tips" aria-describedby="tips-hint" />
+              <span class="toggle-slider"></span>
+            </label>
           </div>
 
           <div class="pref-row">
@@ -688,6 +715,13 @@
         <!-- HELP: the tour and the Help panel (tour.js) -->
         <section class="aside-section">
           <h3 class="aside-section-title" data-i18n="menu.help"></h3>
+          <button type="button" class="menu-row help-toggle" id="btn-help-mode-row" data-help-toggle aria-pressed="false">
+            <span class="menu-row-icon" aria-hidden="true"><i data-lucide="circle-help"></i></span>
+            <span class="pref-text">
+              <span class="pref-label" data-i18n="menu.helpMode"></span>
+              <span class="pref-hint" data-i18n="menu.helpModeHint"></span>
+            </span>
+          </button>
           <button type="button" class="menu-row" id="btn-tour">
             <span class="menu-row-icon" aria-hidden="true"><i data-lucide="route"></i></span>
             <span class="pref-text">
@@ -738,6 +772,12 @@
           <span data-i18n="privacy.line"></span>
         </p>
 
+        <!-- Tips on hover and long-press -->
+        <p class="info-box welcome-tips">
+          <i data-lucide="circle-help" aria-hidden="true"></i>
+          <span data-i18n="welcome.tips"></span>
+        </p>
+
         <div class="pref-row welcome-samples">
           <div class="pref-text">
             <label class="pref-label" for="welcome-samples" data-i18n="welcome.samples"></label>
@@ -775,7 +815,22 @@
       <button class="toast-action" id="toast-action-2" hidden></button>
     </div>
 
+    <!-- TIP: one tooltip for the whole app (tips.js) -->
+    <div class="tip" id="tip" role="tooltip">
+      <div class="tip-head"><span class="tip-name"></span><kbd class="tip-key" dir="ltr" hidden></kbd></div>
+      <p class="tip-text"></p>
+      <span class="tip-arrow" aria-hidden="true"></span>
+    </div>
+
+    <!-- HELP MODE BAR: shown while Help mode is on -->
+    <div class="helpbar" id="helpbar" role="status" hidden>
+      <i data-lucide="circle-help" aria-hidden="true"></i>
+      <span class="helpbar-text" data-i18n="tips.bar"></span>
+      <button type="button" class="helpbar-done" id="btn-help-done" data-help-toggle data-i18n="tips.done"></button>
+    </div>
+
     <script src="i18n.js"></script>
     <script src="app.js"></script>
+    <script src="tips.js"></script>
   </body>
 </html>

@@ -615,7 +615,7 @@ function endTour(finished) {
 
 // The tour's explanations as topics (the shortcuts get their own list)
 const HELP_TOPICS = TOUR_STEPS.filter(step => step.id !== 'shortcuts' && step.id !== 'help');
-const HELP_TIPS = ['quick', 'open', 'longpress', 'locked', 'nodate', 'repeat', 'checklist', 'stats', 'calendar', 'new', 'undo', 'label', 'sync', 'backup'];
+const HELP_TIPS = ['tips', 'quick', 'open', 'longpress', 'locked', 'nodate', 'repeat', 'checklist', 'stats', 'calendar', 'new', 'undo', 'label', 'sync', 'backup'];
 // Keys (written as is, or a name from i18n.js) and what they do
 const HELP_KEYS = [
   [['N'], 'shortcut.new'],

@@ -58,6 +58,7 @@ node test15.mjs                 # long suites take parts, listed in the comment 
 | `test16.mjs` | The Statistics page |
 | `test17.mjs` | Sync between two browser contexts through the real Worker and a local D1 database |
 | `test18.mjs` | The Week and Month calendar views, drag and drop, keyboard moves |
+| `test19.mjs` | Tooltips: a tip for every control in both languages, hover, focus, long press, Help mode, the Show tips switch, screen edges, right to left |
 | `test-pwa.mjs` | Offline use, the service worker, updates and the manifest |
 | `worker-unit.mjs`, `transcribe-unit.mjs` | The Worker's own logic with made-up answers, no network |
 | `worker-check.mjs` | The Worker's guards (origin, sizes, rate limits) against a running Worker |
@@ -70,7 +71,7 @@ node test15.mjs                 # long suites take parts, listed in the comment 
 | `lib.mjs`, `run.mjs`, `serve.mjs` | Shared helpers, the runner and the static server |
 | `audio/` | Two short recordings used by the voice tests |
 
-`node run.mjs full` runs every numbered suite (`test.mjs` to `test18.mjs`) and `test-pwa.mjs`. The Worker checks, the real model, the real API evals and Lighthouse are run by hand because they need a running Worker, a 138 MB download, the live API or the live site.
+`node run.mjs full` runs every numbered suite (`test.mjs` to `test19.mjs`) and `test-pwa.mjs`. The Worker checks, the real model, the real API evals and Lighthouse are run by hand because they need a running Worker, a 138 MB download, the live API or the live site.
 
 ## How the tests are written
 

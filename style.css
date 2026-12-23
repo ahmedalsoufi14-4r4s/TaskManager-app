@@ -249,7 +249,7 @@ html[lang="ar"] .welcome-text {
   text-align: start;
 }
 
-/* Words under the header icons, on phones only (no tooltips there) */
+/* Words under the header icons, on phones only (hover tips need a mouse) */
 .header-caption {
   display: none;
 }
@@ -4171,7 +4171,7 @@ kbd {
 
   /* Header icons get their word under them */
   .header-btn {
-    width: 50px;
+    width: 46px;
     height: 56px;
     flex-direction: column;
     gap: 3px;
@@ -4429,6 +4429,224 @@ kbd {
 .paused .live *,
 .paused .live::before {
   animation-play-state: paused !important;
+}
+
+/* ══════════════ TIPS ══════════════
+   One tooltip for the app (tips.js): main colour with white text, so it
+   reads on both themes. It never takes the pointer, so it can't flicker. */
+.tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 500;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 10px 14px 11px;
+  background-color: var(--main);
+  color: var(--on-main);
+  border: 1px solid var(--on-main-line);
+  border-radius: 14px;
+  box-shadow: var(--shadow-lg);
+  font-size: 13.5px;
+  line-height: 1.45;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease-in, transform 0.15s ease-in, visibility 0s linear 0.15s;
+}
+
+.tip[data-side="above"] {
+  transform: translateY(-4px);
+}
+
+.tip.show {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+}
+
+.tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tip-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.tip-key {
+  flex-shrink: 0;
+  min-width: 0;
+  padding: 1px 8px;
+  border: 1px solid var(--on-main-line);
+  border-radius: 6px;
+  background-color: var(--on-main-soft);
+  color: var(--on-main);
+  font-size: 12px;
+}
+
+.tip-text {
+  margin-top: 3px;
+}
+
+.tip-arrow {
+  position: absolute;
+  left: var(--arrow-x, 50%);
+  width: 10px;
+  height: 10px;
+  background-color: var(--main);
+  border: 1px solid var(--on-main-line);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.tip[data-side="below"] .tip-arrow {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.tip[data-side="above"] .tip-arrow {
+  bottom: -6px;
+  border-left: 0;
+  border-top: 0;
+}
+
+/* What a tip is about, while it shows (and on a tap in Help mode) */
+.tip-target {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The "?" buttons: Help mode on or off */
+.help-toggle svg {
+  transition: transform 0.25s ease-out;
+}
+
+.help-toggle:hover svg {
+  transform: rotate(-12deg) scale(1.12);
+}
+
+.help-toggle[aria-pressed="true"] {
+  background-color: var(--press-tint);
+  box-shadow: inset 0 0 0 2px var(--main-tint);
+}
+
+.header .help-toggle[aria-pressed="true"] {
+  background-color: var(--on-main-soft);
+  box-shadow: inset 0 0 0 2px var(--on-main-line);
+}
+
+/* The bar at the bottom while Help mode is on */
+.helpbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 450;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 6px;
+  padding-inline-start: 16px;
+  background-color: var(--main);
+  color: var(--on-main);
+  --focus: var(--accent);
+  border: 1px solid var(--on-main-line);
+  border-radius: 999px;
+  box-shadow: var(--shadow-lg);
+  animation: helpbar-in 0.3s ease-out backwards;
+}
+
+@keyframes helpbar-in {
+  from { opacity: 0; transform: translate(-50%, 16px); }
+}
+
+.helpbar > svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.helpbar-text {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.helpbar-done {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 20px;
+  background-color: var(--on-main-soft);
+  border: 1.5px solid var(--on-main-line);
+  border-radius: 999px;
+  color: var(--on-main);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease-out, border-color 0.2s ease-out, transform 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.helpbar-done:hover {
+  border-color: var(--on-main);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.helpbar-done:active {
+  transform: scale(0.96);
+}
+
+/* Help mode: room for the bar, and a cursor that says "ask" */
+body.help-mode {
+  padding-bottom: 76px;
+}
+
+body.help-mode :not(.helpbar, .helpbar *) {
+  cursor: help;
+}
+
+.help-mode .btn-add,
+.help-mode .select-bar,
+.help-mode .toast {
+  bottom: calc(86px + env(safe-area-inset-bottom));
+}
+
+.help-mode .modal-overlay {
+  padding-bottom: 86px;
+}
+
+.help-mode .aside {
+  padding-bottom: 86px;
+}
+
+/* Buttons keep their text on a long press; the tip comes instead */
+@media (pointer: coarse) {
+  button, .chip, .seg-btn, .toggle, select {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
+/* The welcome card's line about tips */
+.welcome-tips {
+  margin-top: 0;
+}
+
+/* Two buttons in a dialog header */
+.header-btns {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

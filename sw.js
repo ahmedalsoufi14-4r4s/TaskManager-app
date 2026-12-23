@@ -2,7 +2,7 @@
 
 // Bump the version whenever a cached file changes. Installing a new
 // version deletes the old cache.
-const CACHE_NAME = 'task-manager-v38';
+const CACHE_NAME = 'task-manager-v39';
 
 // Paths are relative to this file, so the app works under /TaskManager-app/
 const APP_SHELL = [
@@ -24,6 +24,7 @@ const APP_SHELL = [
   'sync.css',
   'qr.js',
   'app.js',
+  'tips.js',
   'manifest.webmanifest',
   'lib/lucide-1.51.0.min.js',
   'fonts/inter-latin.woff2',

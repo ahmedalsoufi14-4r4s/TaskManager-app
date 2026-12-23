@@ -825,6 +825,30 @@ scenario('sync', async ck => {
   await Promise.all([A, B, C].map(d => d.context.close()));
 });
 
+// ── Tips ──
+scenario('tips', async ck => {
+  const { context, page, errors } = await open({ seed: [task('a', 'Plan', '2027-01-21T12:00')] });
+  const tipOn = on => until(page, on => document.getElementById('tip').classList.contains('show') === on, on);
+  await page.hover('#btn-add');
+  ck('hovering a control shows its tip', await tipOn(true));
+  ck('the tip has a name, a sentence and the shortcut', await page.$eval('#tip', el => el.querySelector('.tip-name').textContent.length > 0 && el.querySelector('.tip-text').textContent.length > 10 && el.querySelector('.tip-key').textContent === 'N'));
+  await page.mouse.move(5, 500);
+  ck('leaving hides it', await tipOn(false));
+  ck('every control on the page has a tip', await page.evaluate(() => [...document.querySelectorAll('button, input, select')].filter(el => el.type !== 'hidden' && el.type !== 'file' && el.checkVisibility()).every(el => window.tipFor(el, true)?.has)));
+  await page.click('#btn-help-mode');
+  await page.click('#btn-add');
+  ck('Help mode shows a tip instead of acting', await tipOn(true) && !(await modalOpen(page)) && await page.evaluate(() => document.body.classList.contains('help-mode')));
+  await page.click('#btn-help-done');
+  await page.click('#btn-add');
+  ck('after Done the button works again', await modalOpen(page));
+  await closeForm(page);
+  await page.click('#btn-lang');
+  await page.hover('#btn-add');
+  ck('the tip is in Arabic after the language switch', await tipOn(true) && await page.$eval('#tip .tip-text', el => /[؀-ۿ]/.test(el.textContent)));
+  ck('no console errors', errors.length === 0, errors.join('|'));
+  await context.close();
+});
+
 // ── Run ──
 const names = Object.keys(SCENARIOS).filter(n => !ONLY || ONLY.includes(n));
 const out = {};

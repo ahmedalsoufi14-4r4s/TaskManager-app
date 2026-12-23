@@ -60,6 +60,7 @@ Everything is in the repository root, so the site works from any sub-path such a
 | `sync.js`, `sync.css`, `qr.js` | Sync between devices: sync code, key derivation, encryption, merging, the sync dialog and the QR code made on the device. Loaded when sync is on or the menu row is opened. |
 | `ai.js`, `ai.css` | Optional AI features: quick add by Claude, label and priority suggestions, Plan my day, voice input. Loaded when AI is turned on. |
 | `semantic.js`, `semantic-worker.js` | Optional smart search. The page file handles the prompt, scoring and storage. The worker file runs the model off the main thread. |
+| `tips.js` | One tooltip for the whole app: a rule table (selector to tip id), hover, keyboard focus, long press on phones and Help mode. The texts are `tip.*` in `i18n.js`. |
 | `tour.js`, `tour.css` | The welcome tour and the Help and tips dialog. |
 | `sw.js` | The service worker: precaches the app shell and serves it offline. |
 | `manifest.webmanifest`, `icons/` | PWA manifest and icons, plus the link preview image. |

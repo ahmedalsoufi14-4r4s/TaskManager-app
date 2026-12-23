@@ -85,7 +85,7 @@ if (run('header')) {
       add: (() => { const b = document.getElementById('btn-add'); const r = b.getBoundingClientRect(); return { pos: getComputedStyle(b).position, text: b.innerText.trim(), w: r.width, h: r.height, inToolbar: !!b.closest('.list-toolbar') }; })(),
       captions: [...document.querySelectorAll('.header-caption')].map(c => getComputedStyle(c).display),
     }));
-    check(`${lang} desktop: header has only search, filter, language, menu`, JSON.stringify(h.buttons) === '["btn-search","btn-filter","btn-lang","btn-menu"]' && !h.old.length && !h.addInHeader, JSON.stringify(h.buttons));
+    check(`${lang} desktop: header has only search, filter, help mode, language, menu`, JSON.stringify(h.buttons) === '["btn-search","btn-filter","btn-help-mode","btn-lang","btn-menu"]' && !h.old.length && !h.addInHeader, JSON.stringify(h.buttons));
     check(`${lang} desktop: Add task is a text button by the list`, h.add.pos !== 'fixed' && h.add.inToolbar && h.add.text === (lang === 'en' ? 'Add task' : 'إضافة مهمة') && h.add.h >= 44, JSON.stringify(h.add));
     check(`${lang} desktop: no captions under header icons (tooltips there)`, h.captions.every(d => d === 'none'));
     await context.close();

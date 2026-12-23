@@ -62,6 +62,7 @@ Off until turned on in the menu or the welcome card. Uses Claude through a small
 - Installable as an app (PWA) and works offline.
 - Keyboard shortcuts (N for a new task, Enter to save, Esc to close, Alt and arrows in the calendar).
 - A welcome tour that points out every feature on the real page, plus How to use and Help and tips in the menu.
+- Tips everywhere: hover or focus a control (or long-press it on a phone) for its name, one plain sentence and its shortcut. A ? Help mode lets you tap anything to learn what it does, and Show tips in the menu turns hover and long-press tips off.
 - Tap targets of at least 44 px, visible focus states, and text that meets WCAG AA contrast in both themes.
 - Link preview (Open Graph and Twitter tags) for sharing on WhatsApp and elsewhere.
 
@@ -149,6 +150,7 @@ The Worker keeps no task text. Its logs hold the route name, token counts and er
 
 ```
 index.html, app.js, style.css, i18n.js    the app
+tips.js                                    tooltips and Help mode
 calendar.*, stats.*, sync.*, ai.*          features loaded when first used
 semantic.js, semantic-worker.js            smart search
 tour.*                                     welcome tour and help

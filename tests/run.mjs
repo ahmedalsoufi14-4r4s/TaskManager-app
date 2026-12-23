@@ -18,7 +18,7 @@ const DIR = path.dirname(fileURLToPath(import.meta.url));
 process.chdir(DIR);
 
 // Longest first, so the slow ones start early
-const FULL = ['test9', 'test7', 'test6', 'test10', 'test8', 'test17', 'test18', 'test15', 'test16', 'test12', 'test13', 'test14', 'test11', 'test5', 'test3', 'test2', 'test', 'test-pwa'];
+const FULL = ['test19', 'test9', 'test7', 'test6', 'test10', 'test8', 'test17', 'test18', 'test15', 'test16', 'test12', 'test13', 'test14', 'test11', 'test5', 'test3', 'test2', 'test', 'test-pwa'];
 const LIMITS = { 'test8-real': 5400, test8: 900, test9: 900, test7: 900 };
 // Suites that measure real animation timing (staggers, sliding pills, hover
 // motion) are load sensitive: they run after the others, a few at a time
