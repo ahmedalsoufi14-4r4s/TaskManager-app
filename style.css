@@ -4646,10 +4646,29 @@ body.help-mode :not(.helpbar, .helpbar *) {
   cursor: help;
 }
 
-.help-mode .btn-add,
-.help-mode .select-bar,
+/* Only things that open on top of the page make room; the page itself never moves */
+.help-mode .select-bar.active,
 .help-mode .toast {
   bottom: calc(86px + env(safe-area-inset-bottom));
+}
+
+/* On phones the bar sits above the round + so the + stays where it is */
+@media (max-width: 480px) {
+  .help-mode .helpbar {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  .selecting .helpbar {
+    bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
+  .help-mode .toast {
+    bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+
+  .selecting .help-mode .toast {
+    bottom: calc(210px + env(safe-area-inset-bottom));
+  }
 }
 
 .help-mode .modal-overlay {

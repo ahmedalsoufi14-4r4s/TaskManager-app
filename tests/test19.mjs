@@ -582,6 +582,28 @@ if (run('looks')) {
   }
 }
 
+// Help mode never moves or resizes anything: same place and size for every visible control
+if (run('help')) {
+  const grab = page => page.evaluate(() => {
+    const sel = 'button, a[href], input, select, textarea, [role=button], [role=switch], .chip, .toggle, .task-card, .quick-add, .search-box';
+    return [...document.querySelectorAll(sel)].filter(el => el.checkVisibility() && !el.closest('#helpbar')).map((el, i) => {
+      const q = el.getBoundingClientRect();
+      return { i, id: el.id || el.className || el.tagName, x: q.x, y: q.y, w: q.width, h: q.height };
+    });
+  });
+  for (const lang of ['en', 'ar']) for (const theme of ['light', 'dark']) for (const [size, vp, mobile] of [['desktop', { width: 1280, height: 900 }, false], ['phone', { width: 390, height: 844 }, true]]) {
+    const { context, page } = await open({ lang, theme, viewport: vp, mobile });
+    await calm(page, 300);
+    const before = await grab(page);
+    await page.click('#btn-help-mode'); await calm(page, 400);
+    const on = await helpOn(page);
+    const after = await grab(page);
+    const moved = before.filter((b, k) => !after[k] || Math.abs(b.x - after[k].x) > 0.5 || Math.abs(b.y - after[k].y) > 0.5 || Math.abs(b.w - after[k].w) > 0.5 || Math.abs(b.h - after[k].h) > 0.5).map(b => b.id);
+    check(`help: ${lang} ${theme} ${size}, nothing moves or resizes (${before.length} controls)`, on && before.length > 10 && before.length === after.length && moved.length === 0, moved.slice(0, 4).join(' | '));
+    await context.close();
+  }
+}
+
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 const failed = results.filter(r => r.startsWith('FAIL')).length;
