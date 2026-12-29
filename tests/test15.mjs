@@ -423,7 +423,8 @@ if (run('toast')) {
   check('and the pop class goes again', await page.$eval(`${row('a')} li:nth-child(2) .sub-check`, el => !el.classList.contains('pop')));
   check('ticking the last item shows a toast offering to complete', (await toastOn(page)) && /All items are done/.test(await toastText(page)) && (await page.textContent('#toast-action')) === 'Complete', await toastText(page));
   check('the task is not completed by itself', !(await storedTask(page, 'a')).completed);
-  await wait(6600);
+  await page.mouse.move(1, 1);
+  await page.waitForFunction(() => !document.getElementById('toast').classList.contains('active'), null, { timeout: 20000 });
   check('and it is not completed when the toast goes', !(await storedTask(page, 'a')).completed && !(await toastOn(page)));
   await page.uncheck(`${row('a')} li:nth-child(2) .sub-check`);
   await page.check(`${row('a')} li:nth-child(2) .sub-check`);

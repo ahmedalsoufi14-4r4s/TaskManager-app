@@ -260,7 +260,7 @@ function renderStatsPage(animate = false) {
   const topOf = list => list.reduce((top, item) => item.value > top.value ? item : top, { value: 0 });
   const groupSummary = list => {
     const top = topOf(list);
-    return top.value ? t('stats.group.top', { name: top.name, value: top.value }) : t('stats.group.none');
+    return top.value ? t('stats.group.top', { name: escapeHTML(top.name), value: top.value }) : t('stats.group.none');
   };
 
   const streakSub = !streak.current ? t('stats.streakStart') : streak.todayDone ? t('stats.streakOn') : t('stats.streakKeep');

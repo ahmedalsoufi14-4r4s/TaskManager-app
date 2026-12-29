@@ -1,5 +1,5 @@
-// ─── TASK MANAGER AI ─────────────────────────────────
-// A small proxy between the Task Manager app and the Claude API. It does
+// ─── AWWAL AI ─────────────────────────────────
+// A small proxy between the Awwal app and the Claude API. It does
 // three fixed jobs (POST /parse, /suggest and /plan, see routes.js) with
 // their instructions kept here, and turns voice recordings into text
 // through Workers AI (POST /transcribe, transcribe.js). It also keeps the
@@ -63,8 +63,8 @@ export default {
     // A missing or mistyped limit falls back to the default, never to none.
     // Recordings have their own daily cap, so voice never uses up Claude's.
     const pass = route.audio
-      ? await guard.take(clientKey(request), Number(env.PER_MINUTE) || 20, Number(env.TRANSCRIBE_CAP) || 300, 'transcribe')
-      : await guard.take(clientKey(request), Number(env.PER_MINUTE) || 20, Number(env.DAILY_CAP) || 300);
+      ? await guard.take(clientKey(request), Number(env.PER_MINUTE) || 20, Number(env.TRANSCRIBE_CAP) || 300, 'transcribe', Number(env.TRANSCRIBE_PER_IP) || 20)
+      : await guard.take(clientKey(request), Number(env.PER_MINUTE) || 20, Number(env.DAILY_CAP) || 300, 'usage', Number(env.DAILY_PER_IP) || 40);
     if (!pass.ok) {
       return json({ error: pass.error, retryAfter: pass.retryAfter }, 429, { ...cors, 'Retry-After': String(pass.retryAfter) });
     }
@@ -248,6 +248,6 @@ function clientKey(request) {
 function json(data, status, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
   });
 }

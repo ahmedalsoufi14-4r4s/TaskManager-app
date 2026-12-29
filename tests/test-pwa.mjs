@@ -83,7 +83,7 @@ errors = [];
 await context.setOffline(true);
 await page.reload();
 await page.waitForSelector('.task-row');
-check('offline: app loads', (await page.title()) === 'Task Manager');
+check('offline: app loads', (await page.title()) === 'Awwal: Tasks & Reminders');
 check('offline: tasks render', (await page.textContent('.task-name')) === 'Offline task');
 // Search, filter and menu in the header, plus the Add task button
 check('offline: icons render', (await page.$$eval('.header svg.lucide', els => els.length)) >= 3 && (await page.$$('#btn-add svg.lucide')).length === 1);
@@ -94,7 +94,7 @@ await page.click('#btn-save');
 check('offline: can add tasks', (await page.$$eval('.task-name', els => els.map(e => e.textContent))).includes('Added offline'));
 const offline2 = await context.newPage();
 await offline2.goto(BASE + '?source=pwa');
-check('offline: start url with query loads', (await offline2.title()) === 'Task Manager');
+check('offline: start url with query loads', (await offline2.title()) === 'Awwal: Tasks & Reminders');
 await offline2.close();
 check('offline: no errors at all', errors.length === 0, errors.join(' | '));
 await context.setOffline(false);

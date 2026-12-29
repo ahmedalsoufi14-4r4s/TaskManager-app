@@ -21,6 +21,8 @@ http.createServer((req, res) => {
   let file = path.join(ROOT, url.slice(PREFIX.length));
   if (!file.startsWith(path.normalize(ROOT))) { res.writeHead(403); return res.end(); }
   if (url.endsWith('/')) file = path.join(file, 'index.html');
+  // Test hook: the stand-in smart search worker (written by lib.mjs)
+  if (url === PREFIX + 'semantic-worker-mock.js') file = path.join(ROOT, 'tests', 'out', 'semantic-worker-mock.js');
   // Test hook: serve a different sw.js to simulate a new deployment
   // (one file per port, so a run on another port is never affected)
   const override = `sw-override-${PORT}.js`;

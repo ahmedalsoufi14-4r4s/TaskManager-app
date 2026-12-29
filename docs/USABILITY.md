@@ -1,6 +1,6 @@
 # Usability review
 
-A heuristic review of the live app as a first-time user, using Nielsen's 10 usability heuristics. One Playwright script ([tests/usability.mjs](../tests/usability.mjs)) did the five first-time tasks from a fresh browser on a phone (375 px wide) and a desktop (1280 px), in English and Arabic, and counted taps, typing and waiting. Screens were then reviewed by hand against the heuristics. Review date: 16 December 2026, app version with cache v36.
+A heuristic review of the live app as a first-time user, using Nielsen's 10 usability heuristics. One Playwright script ([tests/usability.mjs](../tests/usability.mjs)) did the five first-time tasks from a fresh browser on a phone (375 px wide) and a desktop (1280 px), in English and Arabic, and counted taps, typing and waiting. Screens were then reviewed by hand against the heuristics. Review date: 16 December 2026, app version with cache v36. Updated 29 December 2026 for version 1.0.0.
 
 This is an expert review, not a test with real people. It finds likely problems, not how often they happen. The times are machine times, so they only show where something waits or is slow.
 
@@ -21,23 +21,23 @@ Other measurements: no console errors, no sideways scrolling at 375 px, and ever
 
 ## Problems found
 
-Severity: 1 cosmetic, 2 minor, 3 major (fix soon), 4 blocker. There are no severity 4 problems. The two severity 3 problems are fixed in this change.
+Severity: 1 cosmetic, 2 minor, 3 major (fix soon), 4 blocker. There are no severity 4 problems. The two severity 3 problems were fixed first, and all the other 11 open problems (U3 to U13, and the rest of U4) are fixed for version 1.0 (see Fixes for 1.0).
 
 | ID | Heuristic | Where | Sev | Problem | Suggested fix | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | U1 | 6 Recognition rather than recall | Add and Edit task form, phone and desktop | 3 | Save and Cancel sit at the end of the form and scroll out of view. A first-time user sees no way to finish until they scroll. Only an unmarked Enter in the name field saves. | Keep Save and Cancel visible at the bottom of the form while it scrolls. | Fixed |
 | U2 | 3 User control and freedom | Messages (toasts) on phone | 3 | A message stays 6 s on top of whatever is open: the card menu, the form, the side menu and the example chips. After ticking a task, the Delete row of the next card menu was covered, so the tap waited about 5 s. The tour hint after Skip covers the first example chip and the form. | Close the message when the card menu, the form or the side menu opens. | Fixed |
-| U3 | 5 Error prevention | Add and Edit task form | 2 | Escape, the X or a tap outside closes the form and drops what was typed, with no warning. | Ask before closing a form with changes, or keep the draft until Cancel. | Open |
-| U4 | 6 Recognition rather than recall | Quick add bar on a phone | 2 | The button that opens the full form is an icon only on a phone (the label shows on desktop). | Keep a short label, or show a hint the first time. | Partly fixed: the round Add task button shows its label while a first-use hint is showing (see feedback below). The sliders icon on a phone is still icon only. |
-| U5 | 1 Visibility of system status | After saving from the form | 2 | The form shows no "added" message. The only message after the first save is the tour hint, which is about something else. The quick add bar does confirm. | Show "Task added" with Edit and Undo after a form save too. | Open |
-| U6 | 2 Match with the real world | Date field | 2 | The date is typed as DD/MM/YYYY even for an English (US) browser, where people expect month first. The label says so and the calendar and the Today, Tomorrow and Next week buttons avoid typing. | Follow the browser's date order, or show the date in words as it is typed. | Open |
-| U7 | 1 Visibility of system status | Messages | 2 | A message disappears after 6 s and does not wait while the pointer is over it or it has focus. Undo is the only way to recover, so a slow reader can miss it. | Pause the timer on hover and focus, and give a longer time when there is an Undo. | Open |
-| U8 | 6 Recognition rather than recall | Progress card in the header | 2 | The card looks like a status line ("Nothing due today") but a tap opens Statistics. Only a small arrow hints at it. | Add a short label such as "Statistics" or "See your stats". | Open |
-| U9 | 8 Aesthetic and minimalist design | Welcome dialog | 2 | The first screen asks two questions (sample tasks, turn on AI) with a long privacy sentence before the user has done anything. The sample tasks switch is on by default. | Keep the dialog to one choice. Move AI to the menu, with its explanation. | Open |
-| U10 | 9 Help users recognize and recover from errors | Time field | 1 | An impossible time such as 25:00 stays in the field, the preview says "Pick a time", and the real message ("Enter a time like 2:30 PM") appears only on Save. | Show the message when the field loses focus. | Open |
-| U11 | 4 Consistency and standards | Time field | 1 | English fills the field with "8:00 PM" and the AM/PM switch also shows PM. Arabic fills only "8:00". | Show the same text in both languages. | Open |
-| U12 | 10 Help and documentation | After Skip | 1 | The only pointer to the tour and Help is a 6 s message. Afterwards they are inside the menu under How to use. | Keep a small Help entry in the header or the empty state. | Open |
-| U13 | 4 Consistency and standards | Empty state on a phone | 1 | The round Add task button sits over the last example chip. The list still scrolls past it. | Add space under the examples. | Open |
+| U3 | 5 Error prevention | Add and Edit task form | 2 | Escape, the X or a tap outside closes the form and drops what was typed, with no warning. | Ask before closing a form with changes, or keep the draft until Cancel. | Fixed in 1.0 |
+| U4 | 6 Recognition rather than recall | Quick add bar on a phone | 2 | The button that opens the full form is an icon only on a phone (the label shows on desktop). | Keep a short label, or show a hint the first time. | Fixed in 1.0: on a phone the icon has a short word under it ("Options"). |
+| U5 | 1 Visibility of system status | After saving from the form | 2 | The form shows no "added" message. The only message after the first save is the tour hint, which is about something else. The quick add bar does confirm. | Show "Task added" with Edit and Undo after a form save too. | Fixed in 1.0 |
+| U6 | 2 Match with the real world | Date field | 2 | The date is typed as DD/MM/YYYY even for an English (US) browser, where people expect month first. The label says so and the calendar and the Today, Tomorrow and Next week buttons avoid typing. | Follow the browser's date order, or show the date in words as it is typed. | Fixed in 1.0 |
+| U7 | 1 Visibility of system status | Messages | 2 | A message disappears after 6 s and does not wait while the pointer is over it or it has focus. Undo is the only way to recover, so a slow reader can miss it. | Pause the timer on hover and focus, and give a longer time when there is an Undo. | Fixed in 1.0 |
+| U8 | 6 Recognition rather than recall | Progress card in the header | 2 | The card looks like a status line ("Nothing due today") but a tap opens Statistics. Only a small arrow hints at it. | Add a short label such as "Statistics" or "See your stats". | Fixed in 1.0 |
+| U9 | 8 Aesthetic and minimalist design | Welcome dialog | 2 | The first screen asks two questions (sample tasks, turn on AI) with a long privacy sentence before the user has done anything. The sample tasks switch is on by default. | Keep the dialog to one choice. Move AI to the menu, with its explanation. | Fixed in 1.0 |
+| U10 | 9 Help users recognize and recover from errors | Time field | 1 | An impossible time such as 25:00 stays in the field, the preview says "Pick a time", and the real message ("Enter a time like 2:30 PM") appears only on Save. | Show the message when the field loses focus. | Fixed in 1.0 |
+| U11 | 4 Consistency and standards | Time field | 1 | English fills the field with "8:00 PM" and the AM/PM switch also shows PM. Arabic fills only "8:00". | Show the same text in both languages. | Fixed in 1.0 |
+| U12 | 10 Help and documentation | After Skip | 1 | The only pointer to the tour and Help is a 6 s message. Afterwards they are inside the menu under How to use. | Keep a small Help entry in the header or the empty state. | Fixed in 1.0 |
+| U13 | 4 Consistency and standards | Empty state on a phone | 1 | The round Add task button sits over the last example chip. The list still scrolls past it. | Add space under the examples. | Fixed in 1.0 |
 
 ## What works well
 
@@ -52,6 +52,24 @@ Severity: 1 cosmetic, 2 minor, 3 major (fix soon), 4 blocker. There are no sever
 - U1: Save and Cancel stay at the bottom of the task form (`#modal-overlay .modal-footer` in style.css). The dialog padding moved to a `--modal-pad` value so the bar can reach the edges.
 - U2: `hideToast()` runs when the form, a card menu or the side menu opens (app.js).
 - Smoke has a new scenario, `reachable`, that checks both on a phone and a desktop: Save is in view, a message is closed when a card menu or the form opens, and the Delete row can be tapped.
+
+## Fixes for 1.0
+
+All 11 open problems are fixed. Each has a check in `tests/test21.mjs`, and the key ones are in `tests/smoke.mjs`.
+
+| ID | What changed |
+| --- | --- |
+| U3 | Cancel, the X, a tap outside and Esc ask "Discard what you typed?" (Keep editing or Discard) when the form has changes. A form with no changes closes at once. Saving and deleting close it directly. |
+| U4 | The Options button in the quick add bar shows a short word ("Options", "خيارات") under its icon on phones; the full name stays as its label. |
+| U5 | Saving a new task from the form shows "Task added" with Undo and Edit, the same message as the quick add bar. |
+| U6 | In English the typed date follows the browser's order: month first (MM/DD/YYYY) where the browser writes dates that way, day first otherwise. The label, placeholder, error and Help text name the order. Arabic stays day first. The preview line already shows the date in words. |
+| U7 | A message waits while the pointer is over it or a button in it has focus (only a mouse counts, so a tap never leaves it stuck). It lasts 6 s, or 10 s when it has an action. |
+| U8 | The progress card has a line "See your stats" (إحصائياتك) with the arrow. |
+| U9 | The welcome card asks one question (sample tasks). The AI switch and its privacy sentence live in the menu. |
+| U10 | A time that cannot be read (25:00) is flagged when the field is left, with "Enter a time like 2:30 PM". |
+| U11 | The time field shows "8:00 PM" in English and "8:00 م" in Arabic. |
+| U12 | The empty state has a "How to use Awwal" button that opens Help. |
+| U13 | On a phone the empty state ends 96 px above the bottom, so the round Add button never covers its last button. |
 
 ## Feedback from three first-time users
 
@@ -87,7 +105,6 @@ Checked by a new smoke scenario, `first-visit`, on a phone in English and Arabic
 
 - Ask the same three people to try the first screen again without an explanation, and note where they hesitate.
 - The tour offer toast after Skip can still sit over the empty-state text for a few seconds (see U2).
-- The sliders icon in the quick add bar is still icon only on a phone.
 
 ## Not covered
 

@@ -208,7 +208,7 @@ if (run('welcome')) {
   await page.evaluate(() => { localStorage.removeItem('tour'); localStorage.setItem('lang', 'ar'); });
   await page.reload();
   await page.waitForSelector('#welcome-overlay.active');
-  check('welcome: Arabic title and buttons', (await page.textContent('#welcome-title')) === 'أهلًا بك في مدير المهام' && (await page.textContent('#btn-welcome-start')) === 'أرني الأساسيات' && (await page.textContent('#btn-welcome-skip')) === 'تخطي');
+  check('welcome: Arabic title and buttons', (await page.textContent('#welcome-title')) === 'أهلًا بك في أول بأول' && (await page.textContent('#btn-welcome-start')) === 'أرني الأساسيات' && (await page.textContent('#btn-welcome-skip')) === 'تخطي');
   await page.mouse.click(5, 5);
   await settle(page);
   check('welcome: a click on the backdrop skips too', !(await active(page, '#welcome-overlay')) && (await page.evaluate(() => localStorage.getItem('tour'))) === 'skipped');
@@ -643,7 +643,7 @@ if (run('help')) {
   const { context, page, requests } = await setup({ seed: SEED });
   await page.click('#btn-menu');
   await settle(page);
-  check('help: menu has How to use, Help and tips and Install rows', (await page.$$eval('.menu-row .pref-label', els => els.map(e => e.textContent))).join('|').endsWith('How to use|Help and tips|Install on your phone'));
+  check('help: menu has How to use, Help and tips and Install rows', (await page.$$eval('.menu-row .pref-label', els => els.map(e => e.textContent))).join('|').includes('How to use|Help and tips|Install on your phone'));
   await page.click('#btn-help');
   await page.waitForSelector('.help-overlay.active');
   await settle(page);

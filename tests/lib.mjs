@@ -81,12 +81,31 @@ function noShots(page) {
   page.screenshot = (options = {}) => options.path ? Promise.resolve(Buffer.alloc(0)) : shoot(options);
   return page;
 }
+// The task form asks "Discard what you typed?" before closing with changes.
+// Suites that are not about that answer Discard, so their Escape, Cancel and X
+// still close the form as before. test21 sets KEEP_DISCARD_ASK=1 and tests the question.
+function discardAsks(page) {
+  if (process.env.KEEP_DISCARD_ASK === '1' || page.__discards) return page;
+  page.__discards = true;
+  const settle = () => page.evaluate(() => {
+    const ask = document.getElementById('discard-ask');
+    if (ask && !ask.hidden) document.getElementById('btn-discard').click();
+  }).catch(() => {});
+  const press = page.keyboard.press.bind(page.keyboard);
+  page.keyboard.press = async (key, options) => { await press(key, options); if (key === 'Escape') await settle(); };
+  const click = page.click.bind(page);
+  page.click = async (selector, options) => {
+    await click(selector, options);
+    if (selector === '#btn-cancel' || selector === '#btn-close-modal') await settle();
+  };
+  return page;
+}
+const tidy = page => discardAsks(noShots(page));
 function noShotsContext(context) {
-  if (SHOTS_ON) return context;
-  context.pages().forEach(noShots);
-  context.on('page', noShots);
+  context.pages().forEach(tidy);
+  context.on('page', tidy);
   const newPage = context.newPage.bind(context);
-  context.newPage = async () => noShots(await newPage());
+  context.newPage = async () => tidy(await newPage());
   return context;
 }
 // Use instead of the playwright-core import: the same launch calls
@@ -94,7 +113,8 @@ export const chromium = {
   async launch(options) {
     const browser = await realChromium.launch(options);
     const newContext = browser.newContext.bind(browser);
-    browser.newContext = async o => noShotsContext(await newContext(o));
+    // Day-first dates unless a test sets its own locale (the date order follows it)
+    browser.newContext = async o => noShotsContext(await newContext({ locale: 'en-GB', ...o }));
     return browser;
   },
   async launchPersistentContext(dir, options) {
@@ -123,7 +143,80 @@ export async function mockSmartModel(ctx, { tasks = [], queries = [], extra = []
     })),
     ...extra.map(c => ({ query: c.query.toLowerCase(), texts: c.texts.map(t => [t.toLowerCase(), 3]) })),
   ];
+  // serve.mjs answers this file name from here
+  fs.mkdirSync(HERE + '/out', { recursive: true });
+  fs.writeFileSync(HERE + '/out/semantic-worker-mock.js', `(${workerMain})()`);
   await ctx.addInitScript(installMock, concepts);
+}
+
+// The stand-in worker, as text: the page's policy allows workers from its own files only,
+// so the page loads it from a file name that the context answers with this code
+function workerMain() {
+  const DIM = 384;
+  const FILES = ['onnx/model_quantized.onnx', 'tokenizer.json', 'config.json', 'tokenizer_config.json'];
+  let cfg = {};
+  let released = null;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  function hash(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  // A concept becomes a few signed spikes (dimensions 2 and up)
+  function addToken(v, key, weight) {
+    let h = hash(key);
+    for (let k = 0; k < 6; k++) {
+      h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+      v[2 + (h % (DIM - 2))] += ((h >>> 9) & 1 ? 1 : -1) * weight;
+    }
+  }
+  // Every text also sits at a point on a circle (dimensions 0 and 1). The
+  // closeness of two unrelated texts is then bounded and never stands out
+  // from the background texts, so only a shared concept makes a match.
+  function embed(raw) {
+    const text = raw.replace(/^(query|passage): /, '').toLowerCase().trim();
+    const v = new Float32Array(DIM);
+    const angle = hash('text:' + text) / 4294967296 * 2 * Math.PI;
+    v[0] = Math.cos(angle);
+    v[1] = Math.sin(angle);
+    cfg.concepts.forEach((c, i) => {
+      if (text === c.query) addToken(v, 'concept' + i, 3);
+      else {
+        const hit = c.texts.find(([t]) => text.startsWith(t));
+        if (hit) addToken(v, 'concept' + i, hit[1]);
+      }
+    });
+    const size = Math.hypot(...v) || 1;
+    return v.map(x => x / size);
+  }
+
+  async function load(model) {
+    const url = file => `https://huggingface.co/${model.id}/resolve/${model.revision}/${file}`;
+    const cache = await caches.open('transformers-cache');
+    const have = (await Promise.all(FILES.map(f => cache.match(url(f))))).every(Boolean);
+    if (!have) {
+      const steps = 10;
+      for (let i = 1; i <= steps; i++) {
+        await sleep(cfg.ms / steps);
+        postMessage({ type: 'progress', loaded: cfg.bytes * i / steps });
+        if (cfg.fail && i === 5) { postMessage({ type: 'error', message: cfg.fail }); return; }
+        if (cfg.hold && i === 4) await new Promise(r => { released = r; });
+      }
+      await Promise.all(FILES.map(f => cache.put(url(f), new Response('mock model file'))));
+    }
+    postMessage({ type: 'ready' });
+  }
+
+  self.onmessage = ({ data }) => {
+    if (data.type === 'mock-config') cfg = data.cfg;
+    else if (data.type === 'mock-release') released && released();
+    else if (data.type === 'load') load(data.model);
+    else if (data.type === 'embed') {
+      const vectors = data.texts.map(embed);
+      postMessage({ type: 'vectors', id: data.id, vectors }, vectors.map(v => v.buffer));
+    }
+  };
 }
 
 // Runs in the page
@@ -134,80 +227,9 @@ function installMock(concepts) {
   window.__mockRelease = () => window.__mockWorkers.forEach(w => w.postMessage({ type: 'mock-release' }));
   const RealWorker = window.Worker;
 
-  // The stand-in worker, as text, so it can run from a blob
-  function workerMain() {
-    const DIM = 384;
-    const FILES = ['onnx/model_quantized.onnx', 'tokenizer.json', 'config.json', 'tokenizer_config.json'];
-    let cfg = {};
-    let released = null;
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-    function hash(s) {
-      let h = 2166136261;
-      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-      return h >>> 0;
-    }
-    // A concept becomes a few signed spikes (dimensions 2 and up)
-    function addToken(v, key, weight) {
-      let h = hash(key);
-      for (let k = 0; k < 6; k++) {
-        h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
-        v[2 + (h % (DIM - 2))] += ((h >>> 9) & 1 ? 1 : -1) * weight;
-      }
-    }
-    // Every text also sits at a point on a circle (dimensions 0 and 1). The
-    // closeness of two unrelated texts is then bounded and never stands out
-    // from the background texts, so only a shared concept makes a match.
-    function embed(raw) {
-      const text = raw.replace(/^(query|passage): /, '').toLowerCase().trim();
-      const v = new Float32Array(DIM);
-      const angle = hash('text:' + text) / 4294967296 * 2 * Math.PI;
-      v[0] = Math.cos(angle);
-      v[1] = Math.sin(angle);
-      cfg.concepts.forEach((c, i) => {
-        if (text === c.query) addToken(v, 'concept' + i, 3);
-        else {
-          const hit = c.texts.find(([t]) => text.startsWith(t));
-          if (hit) addToken(v, 'concept' + i, hit[1]);
-        }
-      });
-      const size = Math.hypot(...v) || 1;
-      return v.map(x => x / size);
-    }
-
-    async function load(model) {
-      const url = file => `https://huggingface.co/${model.id}/resolve/${model.revision}/${file}`;
-      const cache = await caches.open('transformers-cache');
-      const have = (await Promise.all(FILES.map(f => cache.match(url(f))))).every(Boolean);
-      if (!have) {
-        const steps = 10;
-        for (let i = 1; i <= steps; i++) {
-          await sleep(cfg.ms / steps);
-          postMessage({ type: 'progress', loaded: cfg.bytes * i / steps });
-          if (cfg.fail && i === 5) { postMessage({ type: 'error', message: cfg.fail }); return; }
-          if (cfg.hold && i === 4) await new Promise(r => { released = r; });
-        }
-        await Promise.all(FILES.map(f => cache.put(url(f), new Response('mock model file'))));
-      }
-      postMessage({ type: 'ready' });
-    }
-
-    self.onmessage = ({ data }) => {
-      if (data.type === 'mock-config') cfg = data.cfg;
-      else if (data.type === 'mock-release') released && released();
-      else if (data.type === 'load') load(data.model);
-      else if (data.type === 'embed') {
-        const vectors = data.texts.map(embed);
-        postMessage({ type: 'vectors', id: data.id, vectors }, vectors.map(v => v.buffer));
-      }
-    };
-  }
-  const blob = new Blob([`(${workerMain})()`], { type: 'text/javascript' });
-  const blobUrl = URL.createObjectURL(blob);
-
   window.Worker = function (url, options) {
     if (!/semantic-worker/.test(String(url))) return new RealWorker(url, options);
-    const worker = new RealWorker(blobUrl);
+    const worker = new RealWorker('semantic-worker-mock.js');
     const bytes = typeof SMART_BYTES === 'number' ? SMART_BYTES : 135e6;
     worker.postMessage({ type: 'mock-config', cfg: { ...window.__mockModel, concepts, bytes } });
     window.__mockWorkers.push(worker);

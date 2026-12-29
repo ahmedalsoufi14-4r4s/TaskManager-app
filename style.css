@@ -616,9 +616,24 @@ html[lang="ar"] .welcome-text {
   visibility: hidden;
 }
 
+.stats-link {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-top: 8px;
+  /* The same height before the text is filled in: no layout shift on load */
+  min-height: 20px;
+  line-height: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-main);
+  pointer-events: none;
+}
+
 .stats-arrow {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   color: var(--on-main);
   transform: scaleX(var(--dir));
@@ -765,6 +780,32 @@ html[lang="ar"] .welcome-text {
 }
 
 .empty-example:focus-visible {
+  outline-color: var(--focus);
+}
+
+/* Help from the empty state: a small button under the examples */
+.empty-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 14px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.empty-help svg {
+  width: 16px;
+  height: 16px;
+  color: var(--main-tint);
+  transition: transform 0.3s ease-out;
+}
+
+.empty-help:hover svg {
+  transform: rotate(-12deg) scale(1.15);
+}
+
+.empty-help:focus-visible {
   outline-color: var(--focus);
 }
 
@@ -2886,6 +2927,78 @@ html[lang="ar"] .welcome-text {
   transform: rotate(calc(-10deg * var(--dir))) scale(1.15);
 }
 
+/* About: the icon and version, what is new, and two links */
+.about-overlay {
+  z-index: 260;
+}
+
+.about-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.about-icon {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.about-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.about-version {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--main-tint);
+}
+
+.about-tagline {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.about-sub {
+  margin-top: 18px;
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.about-link {
+  display: inline-flex;
+  flex: 1 1 160px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.about-link svg {
+  width: 18px;
+  height: 18px;
+  color: var(--main-tint);
+  transition: transform 0.3s ease-out;
+}
+
+.about-link:hover svg {
+  transform: scale(1.15) rotate(calc(-8deg * var(--dir)));
+}
+
 /* Text for screen readers only */
 .sr-only {
   position: absolute;
@@ -3075,9 +3188,29 @@ html:not(.speech) .ai-mic {
   outline-color: var(--focus);
 }
 
+/* Phones: the icon with a short word under it (the full name is the label) */
+.quick-more-short {
+  display: none;
+}
+
 @media (max-width: 480px) {
   .quick-more {
-    padding: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 8px;
+    min-width: 52px;
+  }
+
+  .quick-more-short {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .quick-more svg {
+    width: 16px;
+    height: 16px;
   }
 
   .quick-more-text {
@@ -3892,6 +4025,10 @@ kbd {
   transition: background-color 0.2s ease-out, transform 0.2s ease-out;
 }
 
+a.menu-row {
+  text-decoration: none;
+}
+
 .menu-row:hover {
   background-color: var(--hover-tint);
 }
@@ -4205,6 +4342,11 @@ kbd {
   .btn-add svg {
     width: 28px;
     height: 28px;
+  }
+
+  /* Room under the empty state, so the round + never covers its last button */
+  .empty-state {
+    margin-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 
   .btn-add-text {

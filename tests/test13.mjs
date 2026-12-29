@@ -391,7 +391,7 @@ if (run('backup')) {
     check('a week on: gentle backup toast with Back up and Don’t remind me', tt.active && tt.text === 'It’s been a week. Save a backup of your tasks?' && tt.a1 === 'Back up' && tt.a2 === 'Don’t remind me', JSON.stringify(tt));
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 4000 }).catch(() => null), page.click('#toast-action')]);
     const since = await page.evaluate(() => Number(localStorage.getItem('backupCheck')));
-    check('Back up downloads tasks-backup.json and restarts the week', download && download.suggestedFilename() === 'tasks-backup.json' && Date.now() - since < 10000, download && download.suggestedFilename());
+    check('Back up downloads awwal-backup.json and restarts the week', download && download.suggestedFilename() === 'awwal-backup.json' && Date.now() - since < 10000, download && download.suggestedFilename());
     await context.close();
   }
   // Don't remind me turns it off, and then nothing comes
@@ -453,26 +453,27 @@ if (run('og')) {
   await context.close();
 }
 
-// ── Welcome card: AI features in one tap ──
+// ── Welcome card: one choice, AI features live in the menu ──
 if (run('welcome')) {
   for (const [lang, opts] of [['en', {}], ['ar', PHONE]]) {
     const tag = `${lang} ${opts.mobile ? 'phone' : 'desktop'}`;
     const { context, page } = await setup({ lang, seed: [], tour: null, ...opts });
     await page.waitForSelector('#welcome-overlay.active');
-    const w = await page.evaluate(() => ({ label: document.querySelector('label[for="welcome-ai"]').textContent, hint: document.getElementById('welcome-ai-hint').textContent,
-      checked: document.getElementById('welcome-ai').checked, h: document.querySelector('.welcome-ai').getBoundingClientRect().height,
+    const w = await page.evaluate(() => ({ ai: !!document.getElementById('welcome-ai'),
+      switches: document.querySelectorAll('#welcome-overlay input[type="checkbox"]').length,
       fits: document.querySelector('.welcome-dialog').getBoundingClientRect().bottom <= innerHeight + 1 }));
-    check(`${tag}: welcome card offers AI features with the privacy sentence`, w.label === (lang === 'en' ? 'Turn on AI features' : 'تفعيل ميزات الذكاء الاصطناعي')
-      && /Claude|كلود/.test(w.hint) && !w.checked && w.h >= 44, JSON.stringify(w));
+    check(`${tag}: welcome card asks one question and has no AI switch`, !w.ai && w.switches === 1, JSON.stringify(w));
     check(`${tag}: welcome card fits on screen`, w.fits);
-    await page.click('.welcome-ai .toggle');
+    await page.click('#btn-welcome-skip');
     await calm(page, 300);
-    const on = await page.evaluate(() => ({ ls: localStorage.getItem('ai'), cls: document.documentElement.classList.contains('ai-on'), pref: document.getElementById('pref-ai').checked }));
-    check(`${tag}: one tap turns AI features on`, on.ls === 'on' && on.cls && on.pref, JSON.stringify(on));
-    await page.click('.welcome-ai .toggle');
-    await calm(page, 200);
-    const off = await page.evaluate(() => localStorage.getItem('ai'));
-    check(`${tag}: a second tap turns them off again`, off === 'off', off);
+    await page.click('#btn-menu');
+    await page.waitForSelector('#aside-overlay.active');
+    const m = await page.evaluate(() => ({ hint: document.querySelector('#pref-ai').closest('.pref-row').querySelector('.pref-hint').textContent, checked: document.getElementById('pref-ai').checked }));
+    check(`${tag}: the menu has the AI switch with the privacy sentence`, /Claude|كلود/.test(m.hint) && !m.checked, JSON.stringify(m));
+    await page.click('#pref-ai + .toggle-slider, label.toggle:has(#pref-ai)');
+    await calm(page, 300);
+    const on = await page.evaluate(() => ({ ls: localStorage.getItem('ai'), cls: document.documentElement.classList.contains('ai-on') }));
+    check(`${tag}: one tap in the menu turns AI features on`, on.ls === 'on' && on.cls, JSON.stringify(on));
     await context.close();
   }
 }

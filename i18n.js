@@ -39,7 +39,9 @@ const DATE_NAMES = {
 // uses one/other, Arabic zero/one/two/few (3-10)/many (11-99)/other.
 const STRINGS = {
   en: {
-    'app.title': 'Task Manager',
+    'app.title': 'Awwal',
+    'app.pageTitle': 'Awwal: Tasks & Reminders',
+    'app.tagline': 'Stay on top of it, one task at a time.',
 
     'header.add': 'Add task (N)',
     'header.addLabel': 'Add task',
@@ -82,6 +84,7 @@ const STRINGS = {
     'quickAdd.placeholder': 'Add a task… e.g. Gym tomorrow 7pm',
     'quickAdd.go': 'Add task',
     'quickAdd.more': 'More options',
+    'quickAdd.moreShort': 'Options',
     'quickAdd.moreTitle': 'Open the full form for the date, reminder, label and priority',
     'ai.mic': 'Say a task',
     'ai.micStop': 'Stop listening',
@@ -96,6 +99,7 @@ const STRINGS = {
     'ai.noteFailed': 'Couldn’t read that just now, so your words went into the name.',
     'ai.noteBusy': 'Too many requests right now, so your words went into the name.',
     'ai.noteDaily': 'AI features reached today’s limit, so your words went into the name.',
+    'ai.noteIpDaily': 'You have used your share of AI features for today, so your words went into the name.',
     'ai.micBlocked': 'The microphone is blocked (error: {code}). Tap the lock or site settings icon next to the web address, allow Microphone, then try again.',
     'ai.micMissing': 'No microphone was found (error: {code}). Connect one or check your sound settings, then try again.',
     'ai.micInUse': 'Another app is using the microphone (error: {code}). Close it, then try again.',
@@ -103,6 +107,7 @@ const STRINGS = {
     'ai.micOffline': 'Voice input needs the internet (error: {code}). You can type instead.',
     'ai.micBusy': 'Too many voice requests (error: {code}). Try again in a minute.',
     'ai.micDaily': 'Voice input reached today’s limit (error: {code}). Try again tomorrow, or type instead.',
+    'ai.micIpDaily': 'You have used your share of voice input for today (error: {code}). Try again tomorrow, or type instead.',
     'ai.micTooLong': 'That recording was too long (error: {code}). Keep it under 30 seconds.',
     'ai.micFailed': 'Voice input didn’t work (error: {code}). You can type instead.',
     'ai.suggestIdle': 'A label and priority suggestion shows here as you type.',
@@ -120,6 +125,7 @@ const STRINGS = {
     'ai.offline': 'AI features need the internet. Everything else works offline.',
     'ai.rateLimited': 'Too many requests. Try again in a minute.',
     'ai.dailyLimit': 'AI features reached today’s limit. Try again tomorrow.',
+    'ai.ipDailyLimit': 'You have used your share of AI features for today. It resets tomorrow, and everything else keeps working.',
     'ai.failed': 'Something went wrong. Try again.',
 
     'filter.all': 'All',
@@ -212,6 +218,7 @@ const STRINGS = {
     'sync.problem.empty': 'Type the sync code first.',
     'sync.problem.camera': 'The camera couldn’t open. Type the code instead.',
     'stats.open': 'Open statistics',
+    'stats.see': 'See your stats',
     'stats.failed': 'Statistics could not load. Check your connection and try again.',
     'stats.title': 'Statistics',
     'stats.empty': 'Finish a task and your numbers start here.',
@@ -295,6 +302,7 @@ const STRINGS = {
 
     'empty.none': 'Nothing here yet. Type a task in the bar above and press Enter.',
     'empty.examples': 'Or tap an example to add it:',
+    'empty.help': 'How to use Awwal',
     'empty.example1': 'Gym tomorrow 7pm',
     'empty.example2': 'Call mom today',
     'empty.example3': 'Read 20 pages',
@@ -343,6 +351,9 @@ const STRINGS = {
     'modal.edit': 'Edit Task',
     'modal.close': 'Close',
     'modal.cancel': 'Cancel',
+    'modal.discardAsk': 'Discard what you typed?',
+    'modal.discard': 'Discard',
+    'modal.keepEditing': 'Keep editing',
     'modal.save': 'Save task',
     'field.name': 'Task name',
     'field.namePlaceholder': 'e.g. Finish assignment',
@@ -390,7 +401,7 @@ const STRINGS = {
     'menu.language': 'Language',
     'menu.notifications': 'Notifications',
     'menu.defaultReminder': 'Default reminder',
-    'menu.notificationsHint': 'Reminders arrive even when the app is closed. Only their times and your browser’s push address are stored on the server.',
+    'menu.notificationsHint': 'Reminders arrive even when the app is closed. Only their times and your browser’s push address are stored on the server. On a computer, the browser must be running for reminders to arrive; the app itself can be closed.',
     'menu.notifPush.ios': 'On iPhone and iPad, add the app to your Home Screen (Share, then Add to Home Screen) and open it from there to get reminders while it’s closed. Until then they only arrive while it’s open.',
     'menu.notifPush.brave': 'Brave is blocking reminders while the app is closed. In Brave’s Settings, under Privacy and security, turn on “Use Google services for push messaging”, then turn notifications off and on here. Until then they only arrive while the app is open.',
     'menu.notifPush.unsupported': 'This browser can’t get reminders while the app is closed, so they only arrive while it’s open.',
@@ -430,7 +441,7 @@ const STRINGS = {
     'toast.completed': { one: '{count} task completed', other: '{count} tasks completed' },
     'toast.duplicated': 'Task duplicated',
     'toast.restored': { one: 'Restored {count} task successfully.', other: 'Restored {count} tasks successfully.' },
-    'toast.invalidBackup': 'Invalid backup file. Please use a valid tasks-backup.json file.',
+    'toast.invalidBackup': 'Invalid backup file. Please choose a backup file made by this app.',
     'toast.notificationHelp': 'To manage notifications, go to your browser settings and search for "Notifications" under site permissions for this page.',
 
     'notify.due': 'Due in {amount} · {date}',
@@ -527,8 +538,8 @@ const STRINGS = {
     'status.overdue': 'Overdue',
     'status.active': 'Active',
 
-    'report.file': 'task-report.txt',
-    'report.title': 'TASK MANAGER — EXPORT REPORT',
+    'report.file': 'awwal-report.txt',
+    'report.title': 'AWWAL — TASK REPORT',
     'report.generated': 'Generated: {date}',
     'report.counts': 'Total: {total} | Active: {active} | Overdue: {overdue} | Completed: {completed}',
     'report.date': '    Date:     {value}',
@@ -548,8 +559,23 @@ const STRINGS = {
     'menu.helpPanel': 'Help and tips',
     'menu.helpPanelHint': 'Answers, search and shortcuts',
     'menu.installHint': 'Steps for Android and iPhone',
+    'menu.aboutTitle': 'About',
+    'menu.about': 'About Awwal',
+    'menu.aboutHint': 'Version, what’s new and how to report a problem',
+    'menu.privacyPolicy': 'Privacy policy',
+    'menu.privacyPolicyHint': 'What is stored and what is sent. Opens a new page.',
+    'about.title': 'About',
+    'about.version': 'Version {version}',
+    'about.newTitle': 'What’s new in 1.0',
+    'about.new1': 'New name: Task Manager is now Awwal. Your tasks and settings are untouched.',
+    'about.new2': 'Reminders arrive even when the app is closed, with Complete and Snooze on the notification.',
+    'about.new3': 'Sync between your devices, encrypted on your device, and optional AI quick add, voice and Plan my day.',
+    'about.new4': 'A privacy policy, and a fair daily share of AI features for everyone.',
+    'about.privacy': 'Privacy policy',
+    'about.report': 'Report a problem',
+    'about.done': 'Done',
 
-    'welcome.title': 'Welcome to Task Manager',
+    'welcome.title': 'Welcome to Awwal',
     'welcome.titleAgain': 'Take the tour',
     'welcome.text': 'Four quick steps show you the basics. It takes under a minute, and you can skip whenever you like.',
     'welcome.textAll': 'A short tour points out every feature, one step at a time. It takes about two minutes and you can leave whenever you like.',
@@ -558,7 +584,6 @@ const STRINGS = {
     'welcome.skip': 'Skip',
     'welcome.start': 'Take the tour',
     'welcome.basics': 'Show me the basics',
-    'welcome.ai': 'Turn on AI features',
 
     'tour.offer': 'New here? A quick 4-step tour shows the basics.',
     'tour.offerGo': 'Show me',
@@ -638,7 +663,7 @@ const STRINGS = {
     'guide.theme.title': 'Theme',
     'guide.theme.text': 'Choose Light or Dark, or System to follow your device.',
     'guide.notifications.title': 'Reminders',
-    'guide.notifications.text': 'Turn on notifications for reminders, even with the app closed, and pick the default reminder. The server keeps only their times and your browser’s push address. On iPhone and iPad, add the app to the Home Screen first.',
+    'guide.notifications.text': 'Turn on notifications to get reminders with the app closed. On iPhone and iPad, add the app to the Home Screen first. On a computer, the browser must be running for reminders to arrive; the app itself can be closed.',
     'guide.export.title': 'Export a report',
     'guide.export.text': 'Download a readable text file listing every task with its deadline, label, priority and status.',
     'guide.backup.title': 'Backup and restore',
@@ -670,7 +695,7 @@ const STRINGS = {
     'help.tip.calendar': 'In Week or Month, drag a task to another day to move it. Undo is in the message that follows.',
     'help.tip.sync': 'Changes made in another tab show up here by themselves.',
     'help.tip.backup': 'Tasks are kept only in this browser, so make a backup now and then. The weekly reminder can be turned off in the menu.',
-    'help.tip.reminders': 'Reminders arrive even when the app is closed. Tap one to open its task, or use Complete or Snooze 10 minutes on it where your device shows them.',
+    'help.tip.reminders': 'Reminders arrive even when the app is closed. Tap one to open its task, or use Complete or Snooze 10 minutes on it where your device shows them. On a computer, the browser must be running for reminders to arrive; the app itself can be closed.',
     'help.key.arrows': 'Arrow keys',
     'help.key.calendar': 'Move between days in the calendar',
     'help.key.month': 'Previous or next month in the calendar',
@@ -865,6 +890,16 @@ const STRINGS = {
     'tip.menuTour': 'A short tour of every feature.',
     'tip.menuHelp': 'Answers, search and keyboard shortcuts.',
     'tip.menuInstall': 'Add the app to your home screen.',
+    'tip.menuAbout': 'Version, what’s new and how to report a problem.',
+    'tip.menuPrivacy': 'What is stored and what is sent. Opens in a new page.',
+    'tip.aboutClose.n': 'Close',
+    'tip.aboutClose': 'Close About.',
+    'tip.aboutDone': 'Close About.',
+    'tip.aboutReport': 'Opens GitHub Issues in a new page, where you can report a problem.',
+    'tip.aboutPrivacy': 'Opens the privacy policy in a new page.',
+    'tip.emptyHelp': 'Open Help: answers, search and shortcuts.',
+    'tip.discard': 'Close the form and lose what you typed.',
+    'tip.keepEditing': 'Go back to the form.',
     'tip.welcomeSkip': 'Close this card and start on your own.',
     'tip.welcomeStart': 'Start the short tour of the basics.',
     'tip.welcomeSamples': 'Add a few example tasks so the app is not empty.',
@@ -914,7 +949,9 @@ const STRINGS = {
   },
 
   ar: {
-    'app.title': 'مدير المهام',
+    'app.title': 'أول بأول',
+    'app.pageTitle': 'أول بأول: مهام وتذكيرات',
+    'app.tagline': 'خلّص مهامك أول بأول',
 
     'header.add': 'إضافة مهمة (N)',
     'header.addLabel': 'إضافة مهمة',
@@ -957,6 +994,7 @@ const STRINGS = {
     'quickAdd.placeholder': 'أضف مهمة… مثلًا: النادي بكرة 7 مساءً',
     'quickAdd.go': 'إضافة المهمة',
     'quickAdd.more': 'خيارات أكثر',
+    'quickAdd.moreShort': 'خيارات',
     'quickAdd.moreTitle': 'افتح النموذج الكامل للتاريخ والتذكير والتصنيف والأولوية',
     'ai.mic': 'قل المهمة',
     'ai.micStop': 'أوقف الاستماع',
@@ -971,6 +1009,7 @@ const STRINGS = {
     'ai.noteFailed': 'تعذّرت قراءة ذلك الآن، لذا وُضع كلامك في الاسم.',
     'ai.noteBusy': 'الطلبات كثيرة الآن، لذا وُضع كلامك في الاسم.',
     'ai.noteDaily': 'بلغت ميزات الذكاء الاصطناعي حدّها لليوم، لذا وُضع كلامك في الاسم.',
+    'ai.noteIpDaily': 'استخدمت حصتك من ميزات الذكاء الاصطناعي لهذا اليوم، لذا وُضع كلامك في الاسم.',
     'ai.micBlocked': 'الميكروفون محظور (رمز الخطأ: {code}). اضغط أيقونة القفل أو إعدادات الموقع بجانب عنوان الصفحة، واسمح بالميكروفون، ثم حاول مرة أخرى.',
     'ai.micMissing': 'لم يُعثر على ميكروفون (رمز الخطأ: {code}). صِل ميكروفونًا أو راجع إعدادات الصوت، ثم حاول مرة أخرى.',
     'ai.micInUse': 'تطبيق آخر يستخدم الميكروفون (رمز الخطأ: {code}). أغلقه ثم حاول مرة أخرى.',
@@ -978,6 +1017,7 @@ const STRINGS = {
     'ai.micOffline': 'يحتاج الإدخال الصوتي إلى الإنترنت (رمز الخطأ: {code}). يمكنك الكتابة بدلًا منه.',
     'ai.micBusy': 'طلبات الصوت كثيرة (رمز الخطأ: {code}). حاول بعد دقيقة.',
     'ai.micDaily': 'بلغ الإدخال الصوتي حدّه لليوم (رمز الخطأ: {code}). حاول غدًا أو اكتب بدلًا منه.',
+    'ai.micIpDaily': 'استخدمت حصتك من الإدخال الصوتي لهذا اليوم (رمز الخطأ: {code}). حاول غدًا أو اكتب بدلًا منه.',
     'ai.micTooLong': 'التسجيل طويل جدًا (رمز الخطأ: {code}). اجعله أقل من 30 ثانية.',
     'ai.micFailed': 'لم يعمل الإدخال الصوتي (رمز الخطأ: {code}). يمكنك الكتابة بدلًا منه.',
     'ai.suggestIdle': 'يظهر هنا اقتراح للتصنيف والأولوية أثناء الكتابة.',
@@ -995,6 +1035,7 @@ const STRINGS = {
     'ai.offline': 'تحتاج ميزات الذكاء الاصطناعي إلى الإنترنت، وكل ما عداها يعمل دون اتصال.',
     'ai.rateLimited': 'الطلبات كثيرة. حاول بعد دقيقة.',
     'ai.dailyLimit': 'بلغت ميزات الذكاء الاصطناعي حدّها لليوم. حاول غدًا.',
+    'ai.ipDailyLimit': 'استخدمت حصتك من ميزات الذكاء الاصطناعي لهذا اليوم. تتجدد غدًا وباقي التطبيق يعمل كالمعتاد.',
     'ai.failed': 'حدث خطأ. حاول مرة أخرى.',
 
     'filter.all': 'الكل',
@@ -1091,6 +1132,7 @@ const STRINGS = {
     'sync.problem.empty': 'اكتب رمز المزامنة أولًا.',
     'sync.problem.camera': 'تعذّر فتح الكاميرا. اكتب الرمز بدلًا من ذلك.',
     'stats.open': 'افتح الإحصائيات',
+    'stats.see': 'إحصائياتك',
     'stats.failed': 'تعذّر تحميل الإحصائيات. تحقق من اتصالك وحاول مرة أخرى.',
     'stats.title': 'الإحصائيات',
     'stats.empty': 'أنهِ مهمة وستبدأ أرقامك من هنا.',
@@ -1186,6 +1228,7 @@ const STRINGS = {
 
     'empty.none': 'لا شيء هنا بعد. اكتب مهمة في الشريط أعلاه ثم اضغط مفتاح الإدخال.',
     'empty.examples': 'أو اضغط على مثال لإضافته:',
+    'empty.help': 'طريقة استخدام أول بأول',
     'empty.example1': 'النادي بكرة 7 مساءً',
     'empty.example2': 'الاتصال بأمي اليوم',
     'empty.example3': 'قراءة 20 صفحة',
@@ -1240,6 +1283,9 @@ const STRINGS = {
     'modal.edit': 'تعديل المهمة',
     'modal.close': 'إغلاق',
     'modal.cancel': 'إلغاء',
+    'modal.discardAsk': 'تجاهل ما كتبته؟',
+    'modal.discard': 'تجاهل',
+    'modal.keepEditing': 'متابعة التعديل',
     'modal.save': 'حفظ المهمة',
     'field.name': 'اسم المهمة',
     'field.namePlaceholder': 'مثال: إنهاء الواجب',
@@ -1289,7 +1335,7 @@ const STRINGS = {
     'menu.language': 'اللغة',
     'menu.notifications': 'الإشعارات',
     'menu.defaultReminder': 'التذكير الافتراضي',
-    'menu.notificationsHint': 'تصل التذكيرات حتى والتطبيق مغلق. لا يُحفظ على الخادم إلا مواعيدها وعنوان الإشعارات الخاص بمتصفحك.',
+    'menu.notificationsHint': 'تصل التذكيرات حتى والتطبيق مغلق. لا يُحفظ على الخادم إلا مواعيدها وعنوان الإشعارات الخاص بمتصفحك. على الحاسوب يجب أن يكون المتصفح قيد التشغيل لتصل التذكيرات، أما التطبيق نفسه فيمكن إغلاقه.',
     'menu.notifPush.ios': 'على iPhone وiPad، أضف التطبيق إلى الشاشة الرئيسية (مشاركة ثم «إضافة إلى الشاشة الرئيسية») وافتحه من هناك لتصلك التذكيرات وهو مغلق. حتى ذلك الحين لا تصل إلا والتطبيق مفتوح.',
     'menu.notifPush.brave': 'يمنع Brave وصول التذكيرات والتطبيق مغلق. من إعدادات Brave، ضمن الخصوصية والأمان، فعّل «Use Google services for push messaging»، ثم أوقف الإشعارات هنا وشغّلها من جديد. حتى ذلك الحين لا تصل التذكيرات إلا والتطبيق مفتوح.',
     'menu.notifPush.unsupported': 'لا يستطيع هذا المتصفح استقبال التذكيرات والتطبيق مغلق، لذا لا تصل إلا وهو مفتوح.',
@@ -1440,8 +1486,8 @@ const STRINGS = {
     'status.overdue': 'متأخرة',
     'status.active': 'نشطة',
 
-    'report.file': 'تقرير-المهام.txt',
-    'report.title': 'مدير المهام — تقرير المهام',
+    'report.file': 'تقرير-أول-بأول.txt',
+    'report.title': 'أول بأول — تقرير المهام',
     'report.generated': 'تاريخ الإنشاء: {date}',
     'report.counts': 'الإجمالي: {total} | النشطة: {active} | المتأخرة: {overdue} | المكتملة: {completed}',
     'report.date': '    التاريخ:  {value}',
@@ -1459,8 +1505,23 @@ const STRINGS = {
     'menu.helpPanel': 'المساعدة والنصائح',
     'menu.helpPanelHint': 'إجابات وبحث واختصارات',
     'menu.installHint': 'خطوات أندرويد وآيفون',
+    'menu.aboutTitle': 'حول',
+    'menu.about': 'حول أول بأول',
+    'menu.aboutHint': 'الإصدار وما الجديد وكيف تبلّغ عن مشكلة',
+    'menu.privacyPolicy': 'سياسة الخصوصية',
+    'menu.privacyPolicyHint': 'ما الذي يُخزَّن وما الذي يُرسَل. تُفتح في صفحة جديدة.',
+    'about.title': 'حول',
+    'about.version': 'الإصدار {version}',
+    'about.newTitle': 'ما الجديد في 1.0',
+    'about.new1': 'اسم جديد: مدير المهام صار «أول بأول». مهامك وإعداداتك كما هي.',
+    'about.new2': 'تصلك التذكيرات حتى والتطبيق مغلق، مع «إنجاز» و«تأجيل» في الإشعار.',
+    'about.new3': 'مزامنة بين أجهزتك مشفّرة على جهازك، وإضافة سريعة بالذكاء الاصطناعي والصوت وخطة اليوم (اختيارية).',
+    'about.new4': 'سياسة خصوصية، وحصة يومية عادلة من ميزات الذكاء الاصطناعي لكل شخص.',
+    'about.privacy': 'سياسة الخصوصية',
+    'about.report': 'الإبلاغ عن مشكلة',
+    'about.done': 'تم',
 
-    'welcome.title': 'أهلًا بك في مدير المهام',
+    'welcome.title': 'أهلًا بك في أول بأول',
     'welcome.titleAgain': 'جولة في التطبيق',
     'welcome.text': 'أربع خطوات سريعة تعرّفك على الأساسيات. تستغرق أقل من دقيقة، ويمكنك تخطيها متى شئت.',
     'welcome.textAll': 'جولة قصيرة تعرّفك على كل ميزة خطوة بخطوة. تستغرق دقيقتين تقريبًا، ويمكنك إنهاؤها متى شئت.',
@@ -1469,7 +1530,6 @@ const STRINGS = {
     'welcome.skip': 'تخطي',
     'welcome.start': 'ابدأ الجولة',
     'welcome.basics': 'أرني الأساسيات',
-    'welcome.ai': 'تفعيل ميزات الذكاء الاصطناعي',
 
     'tour.offer': 'جديد هنا؟ جولة سريعة من أربع خطوات تعرّفك على الأساسيات.',
     'tour.offerGo': 'أرني',
@@ -1549,7 +1609,7 @@ const STRINGS = {
     'guide.theme.title': 'المظهر',
     'guide.theme.text': 'اختر فاتحًا أو داكنًا، أو «حسب النظام» ليتبع إعداد جهازك.',
     'guide.notifications.title': 'التذكيرات',
-    'guide.notifications.text': 'فعّل الإشعارات لتصلك التذكيرات حتى والتطبيق مغلق، واختر التذكير الافتراضي. لا يحتفظ الخادم إلا بمواعيدها وعنوان الإشعارات الخاص بمتصفحك. على iPhone وiPad، أضف التطبيق إلى الشاشة الرئيسية أولًا.',
+    'guide.notifications.text': 'فعّل الإشعارات لتصلك التذكيرات والتطبيق مغلق. على iPhone وiPad، أضف التطبيق إلى الشاشة الرئيسية أولًا. على الحاسوب يجب أن يكون المتصفح قيد التشغيل لتصل التذكيرات، أما التطبيق نفسه فيمكن إغلاقه.',
     'guide.export.title': 'تصدير تقرير',
     'guide.export.text': 'نزّل ملفًا نصيًا مقروءًا يضم كل مهامك مع مواعيدها وتصنيفاتها وأولوياتها وحالاتها.',
     'guide.backup.title': 'النسخ الاحتياطي والاستعادة',
@@ -1581,7 +1641,7 @@ const STRINGS = {
     'help.tip.calendar': 'في الأسبوع أو الشهر، اسحب مهمة إلى يوم آخر لنقلها. زر التراجع في الرسالة التي تظهر بعدها.',
     'help.tip.sync': 'التغييرات التي تجريها في تبويب آخر تظهر هنا تلقائيًا.',
     'help.tip.backup': 'مهامك محفوظة في هذا المتصفح فقط، فاحفظ نسخة احتياطية من حين لآخر. ويمكنك إيقاف التذكير الأسبوعي من القائمة.',
-    'help.tip.reminders': 'تصل التذكيرات حتى والتطبيق مغلق. اضغط على التذكير لفتح مهمته، أو استخدم «إنجاز» أو «تأجيل 10 دقائق» عليه إن ظهرا على جهازك.',
+    'help.tip.reminders': 'تصل التذكيرات حتى والتطبيق مغلق. اضغط على التذكير لفتح مهمته، أو استخدم «إنجاز» أو «تأجيل 10 دقائق» عليه إن ظهرا على جهازك. على الحاسوب يجب أن يكون المتصفح قيد التشغيل لتصل التذكيرات، أما التطبيق نفسه فيمكن إغلاقه.',
     'help.key.arrows': 'الأسهم',
     'help.key.calendar': 'التنقل بين الأيام في التقويم',
     'help.key.month': 'الشهر السابق أو التالي في التقويم',
@@ -1775,6 +1835,16 @@ const STRINGS = {
     'tip.menuTour': 'جولة قصيرة على كل الميزات.',
     'tip.menuHelp': 'إجابات وبحث واختصارات لوحة المفاتيح.',
     'tip.menuInstall': 'أضف التطبيق إلى شاشتك الرئيسية.',
+    'tip.menuAbout': 'الإصدار وما الجديد وكيف تبلّغ عن مشكلة.',
+    'tip.menuPrivacy': 'ما الذي يُخزَّن وما الذي يُرسَل. تُفتح في صفحة جديدة.',
+    'tip.aboutClose.n': 'إغلاق',
+    'tip.aboutClose': 'أغلق نافذة «حول».',
+    'tip.aboutDone': 'أغلق نافذة «حول».',
+    'tip.aboutReport': 'تفتح صفحة المشكلات في GitHub حيث يمكنك الإبلاغ عن مشكلة.',
+    'tip.aboutPrivacy': 'تفتح سياسة الخصوصية في صفحة جديدة.',
+    'tip.emptyHelp': 'افتح المساعدة: إجابات وبحث واختصارات.',
+    'tip.discard': 'أغلق النموذج وتجاهل ما كتبته.',
+    'tip.keepEditing': 'ارجع إلى النموذج.',
     'tip.welcomeSkip': 'أغلق هذه البطاقة وابدأ بنفسك.',
     'tip.welcomeStart': 'ابدأ الجولة القصيرة على الأساسيات.',
     'tip.welcomeSamples': 'أضف بعض المهام التجريبية حتى لا يكون التطبيق فارغًا.',
@@ -1881,5 +1951,25 @@ function translatePage() {
     document.querySelectorAll(`[data-${data.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}]`).forEach(el => {
       el.setAttribute(attr, t(el.dataset[data]));
     });
+  });
+}
+
+// Typed dates follow the browser's own order in English: month first
+// (MM/DD/YYYY) where the browser writes dates that way, day first
+// otherwise. Arabic is always day first. The four texts that name the
+// order change with it.
+const MONTH_FIRST = (() => {
+  try {
+    const order = new Intl.DateTimeFormat(navigator.language).formatToParts(new Date(2026, 10, 25))
+      .filter(part => ['day', 'month', 'year'].includes(part.type));
+    return order[0].type === 'month';
+  } catch {
+    return false;
+  }
+})();
+const dateMonthFirst = () => MONTH_FIRST && currentLang === 'en';
+if (MONTH_FIRST) {
+  ['field.date', 'field.datePlaceholder', 'error.dateFormat', 'guide.date.text'].forEach(key => {
+    STRINGS.en[key] = STRINGS.en[key].replace('DD/MM/YYYY', 'MM/DD/YYYY');
   });
 }

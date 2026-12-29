@@ -2,7 +2,7 @@
 
 // Bump the version whenever a cached file changes. Installing a new
 // version deletes the old cache.
-const CACHE_NAME = 'task-manager-v42';
+const CACHE_NAME = 'task-manager-v44';
 
 // The strings and the reminder code shared with the page: reminders that
 // come while the app is closed use the same text and the same rules
@@ -12,6 +12,10 @@ importScripts('i18n.js', 'reminders.js');
 const APP_SHELL = [
   './',
   'index.html',
+  'boot.js',
+  'privacy.html',
+  'legal.css',
+  'legal.js',
   'style.css',
   'i18n.js',
   'semantic.js',
@@ -36,6 +40,8 @@ const APP_SHELL = [
   'fonts/cairo-arabic.woff2',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/icon-maskable-192.png',
+  'icons/icon-maskable-512.png',
   'icons/og-image.png',
 ];
 

@@ -60,12 +60,14 @@ node test15.mjs                 # long suites take parts, listed in the comment 
 | `test18.mjs` | The Week and Month calendar views, drag and drop, keyboard moves |
 | `test19.mjs` | Tooltips: a tip for every control in both languages, hover, focus, long press, Help mode, the Show tips switch, screen edges, right to left |
 | `test20.mjs` | Reminders while the app is closed (Web Push): the `/push` routes and the cron run against a local Worker and D1 with a stand-in push service, the cron's CPU time, and the app with a mocked push subscription (closed app, never twice, Complete, Snooze, turn off, reasons it can't) |
+| `test21.mjs` | Release checks for 1.0: the new name (header at 320 px, files, old backups), the Content Security Policy (no violation across the features, framing), the privacy page and About in both languages, the form's discard question and "Task added" message, message timing, date order by browser locale, manifest, shortcuts and icons, the per-IP daily cap (the Guard run in Node) and its messages, and small layout fixes |
 | `test-pwa.mjs` | Offline use, the service worker, updates and the manifest |
 | `worker-unit.mjs`, `transcribe-unit.mjs` | The Worker's own logic with made-up answers, no network |
 | `worker-check.mjs` | The Worker's guards (origin, sizes, rate limits) against a running Worker |
 | `ai-eval.mjs`, `ai-testset.mjs` | Real calls to the deployed Worker with a test set of phrases, scored per field |
 | `smart-smoke.mjs`, `semantic-*.mjs` | A quick look at smart search and its test data |
 | `docs-shots.mjs` | Makes the README screenshots in `docs/images/` |
+| `store-shots.mjs` | Makes the manifest screenshots in `screenshots/` and the store listing screenshots (1366x768 desktop, phone) in a folder outside the repo (`STORE_DIR`) |
 | `usability.mjs` | A first-time user walk through on the live site (phone and desktop, English and Arabic) for `docs/USABILITY.md`. Counts taps and notes problems, not a pass or fail suite |
 | `lh-run.sh` | Lighthouse on the live site |
 | `tools/` | Not tests: `icon.svg` and the scripts that draw `icons/icon-*.png` and the link preview image `icons/og-image.png` |

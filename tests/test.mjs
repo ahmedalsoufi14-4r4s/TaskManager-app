@@ -117,11 +117,12 @@ check('toast hidden after undo', (await toastText()) === '');
 await page.click('#btn-select');
 await rowFor('Delta done').locator('.task-name').click();
 await page.click('#btn-select-delete');
+await page.mouse.move(1, 1); // a pointer over the toast would hold it
 check('single delete toast', (await toastText()) === '1 task deleted Undo', await toastText());
 await page.clock.runFor(5000);
 check('toast still visible at 5s', (await toastText()) !== '');
-await page.clock.runFor(1500);
-check('toast hidden after 6s', (await toastText()) === '');
+await page.clock.runFor(5500);
+check('toast hidden after 10s (it has an action)', (await toastText()) === '');
 await page.reload();
 await page.waitForSelector('.task-row');
 check('delete stays after toast expires', !(await names()).includes('Delta done'));

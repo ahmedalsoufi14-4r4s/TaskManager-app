@@ -31,7 +31,7 @@ const SEED = [
 ];
 const USER_TEXTS = [...SEED.map(x => x.name), 'رياضة', 'side hustle', 'Side Hustle', 'Gym', 'abc'];
 
-async function setup({ lang = 'ar', locale = 'en-US', time = SAT, timezoneId = 'Europe/London', seed = SEED, viewport = { width: 1000, height: 900 }, store = {}, notify = false, saveLang = true } = {}) {
+async function setup({ lang = 'ar', locale = 'en-GB', time = SAT, timezoneId = 'Europe/London', seed = SEED, viewport = { width: 1000, height: 900 }, store = {}, notify = false, saveLang = true } = {}) {
   const context = await browser.newContext({ timezoneId, locale, viewport, acceptDownloads: true });
   await context.addInitScript(() => { try { if (localStorage.getItem('tour') === null) localStorage.setItem('tour', 'done'); } catch {} });
   const page = await context.newPage();
@@ -193,7 +193,7 @@ if (run('basics')) {
   await page.reload();
   await page.waitForSelector('.task-row');
   const html = await page.evaluate(() => ({ lang: document.documentElement.lang, dir: document.documentElement.dir, title: document.title }));
-  check('html lang/dir and title in Arabic', html.lang === 'ar' && html.dir === 'rtl' && html.title === 'مدير المهام', JSON.stringify(html));
+  check('html lang/dir and title in Arabic', html.lang === 'ar' && html.dir === 'rtl' && html.title === 'أول بأول: مهام وتذكيرات', JSON.stringify(html));
   const header = await page.evaluate(() => ({
     btn: document.getElementById('btn-lang').textContent, btnLang: document.getElementById('btn-lang').lang,
     btnLabel: document.getElementById('btn-lang').getAttribute('aria-label'),
@@ -251,7 +251,7 @@ if (run('detect')) {
   check('switch saves the choice', (await page.evaluate(() => localStorage.getItem('lang'))) === 'ar');
   await page.reload();
   await page.waitForSelector('.task-row');
-  check('reload keeps Arabic', (await page.evaluate(() => document.documentElement.dir)) === 'rtl' && (await page.textContent('.app-title')) === 'مدير المهام');
+  check('reload keeps Arabic', (await page.evaluate(() => document.documentElement.dir)) === 'rtl' && (await page.textContent('.app-title')) === 'أول بأول');
   await page.click('#btn-menu');
   await page.selectOption('#pref-lang', 'en');
   check('menu language row switches and menu stays open', (await page.evaluate(() => document.documentElement.lang)) === 'en' && await page.$eval('#aside-overlay', el => el.classList.contains('active')) && (await page.textContent('.aside-title')) === 'Menu');
@@ -338,7 +338,7 @@ if (run('flow')) {
   await page.click('#btn-add');
   check('add modal title', (await page.textContent('#modal-title')) === 'إضافة مهمة');
   let f = await fields(page);
-  check('default deadline in Arabic', f.date === '17/10/2026' && f.time === '3:00' && f.period === 'PM' && f.summary === 'الموعد: السبت 17 أكتوبر 2026، 3:00 م · بعد 40 دقيقة · التذكير 2:45 م', JSON.stringify(f));
+  check('default deadline in Arabic', f.date === '17/10/2026' && f.time === '3:00 م' && f.period === 'PM' && f.summary === 'الموعد: السبت 17 أكتوبر 2026، 3:00 م · بعد 40 دقيقة · التذكير 2:45 م', JSON.stringify(f));
   await page.fill('#input-name', 'اجتماع المشرف');
   await page.fill('#input-date', '');
   await page.focus('#input-date');
@@ -349,7 +349,7 @@ if (run('flow')) {
   await page.keyboard.type('٢:٣٠ م');
   await page.focus('#input-name');
   f = await fields(page);
-  check('Arabic-Indic time with م tidies to 2:30 + PM button', f.time === '2:30' && f.period === 'PM' && f.summary.startsWith('الموعد: الاثنين 19 أكتوبر 2026، 2:30 م'), JSON.stringify(f));
+  check('Arabic-Indic time with م tidies to 2:30 + PM button', f.time === '2:30 م' && f.period === 'PM' && f.summary.startsWith('الموعد: الاثنين 19 أكتوبر 2026، 2:30 م'), JSON.stringify(f));
   await page.selectOption('#input-label', 'work');
   await page.selectOption('#input-priority', 'high');
   await page.click('#btn-save');
@@ -374,7 +374,7 @@ if (run('flow')) {
     await page.focus('#input-name');
     const r = await fields(page);
     const v = await page.evaluate(() => parseTime(document.getElementById('input-time').value).time);
-    if (r.time !== shown || r.period !== period || v !== value) times.push(`${typed}: ${r.time} ${r.period} ${v}`);
+    if (r.time.replace(/ [صم]$/, '') !== shown || r.period !== period || v !== value) times.push(`${typed}: ${r.time} ${r.period} ${v}`);
   }
   check('Arabic time typing (ص/م, Arabic and Persian digits, Arabic comma, 12 AM/PM)', times.length === 0, times.join(' | '));
   const dates = [];
@@ -410,7 +410,7 @@ if (run('flow')) {
 
   await rowFor(page, 'اجتماع المشرف').locator('.task-name').click();
   f = await fields(page);
-  check('edit shows the same date and time back', (await page.textContent('#modal-title')) === 'تعديل المهمة' && f.date === '19/10/2026' && f.time === '2:30' && f.period === 'PM', JSON.stringify(f));
+  check('edit shows the same date and time back', (await page.textContent('#modal-title')) === 'تعديل المهمة' && f.date === '19/10/2026' && f.time === '2:30 م' && f.period === 'PM', JSON.stringify(f));
   await page.click('[data-period="AM"]');
   await page.click('#btn-save');
   check('edit via ص saves 02:30', (await stored(page)).find(x => x.name === 'اجتماع المشرف').datetime === '2026-10-19T02:30');
@@ -495,11 +495,11 @@ if (run('flow')) {
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btn-export')]);
   const bytes = fs.readFileSync(await dl.path());
   const text = bytes.toString('utf8');
-  check('export file name in Arabic', dl.suggestedFilename() === 'تقرير-المهام.txt', dl.suggestedFilename());
+  check('export file name in Arabic', dl.suggestedFilename() === 'تقرير-أول-بأول.txt', dl.suggestedFilename());
   check('export is UTF-8 with BOM', bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF);
   const lines = text.replace(/^﻿/, '').split('\n').map(l => l.replace(/^‏/, ''));
   check('export lines start with a right-to-left mark', text.replace(/^﻿/, '').split('\n').filter(Boolean).every(l => l.startsWith('‏')));
-  check('export header in Arabic', lines[0] === 'مدير المهام — تقرير المهام' && lines[1] === 'تاريخ الإنشاء: 17 أكتوبر 2026، 2:20 م' && /^الإجمالي: 8 \| النشطة: \d+ \| المتأخرة: \d+ \| المكتملة: \d+$/.test(lines[2]), lines.slice(0, 3).join(' / '));
+  check('export header in Arabic', lines[0] === 'أول بأول — تقرير المهام' && lines[1] === 'تاريخ الإنشاء: 17 أكتوبر 2026، 2:20 م' && /^الإجمالي: 8 \| النشطة: \d+ \| المتأخرة: \d+ \| المكتملة: \d+$/.test(lines[2]), lines.slice(0, 3).join(' / '));
   const start = lines.findIndex(l => l.endsWith('Weekly team meeting'));
   const block = lines.slice(start, start + 5);
   check('export task block in Arabic, name as typed', eq(block, ['[2] Weekly team meeting', '    التاريخ:  17 أكتوبر 2026، 4:30 م', '    التصنيف:  عمل', '    الأولوية: متوسطة', '    الحالة:   مكتملة']), block.join(' / '));
@@ -507,7 +507,7 @@ if (run('flow')) {
 
   const [bk] = await Promise.all([page.waitForEvent('download'), page.click('#btn-backup')]);
   const backupAr = fs.readFileSync(await bk.path(), 'utf8');
-  check('backup keeps English ids and stored format', bk.suggestedFilename() === 'tasks-backup.json' && JSON.parse(backupAr).every(x => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x.datetime)) && JSON.parse(backupAr).find(x => x.id === '2').label === 'work');
+  check('backup keeps English ids and stored format', bk.suggestedFilename() === 'awwal-backup.json' && JSON.parse(backupAr).every(x => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x.datetime)) && JSON.parse(backupAr).find(x => x.id === '2').label === 'work');
   await page.selectOption('#pref-lang', 'en');
   const [bk2] = await Promise.all([page.waitForEvent('download'), page.click('#btn-backup')]);
   check('backup identical in both languages', fs.readFileSync(await bk2.path(), 'utf8') === backupAr);
@@ -584,7 +584,7 @@ if (run('switch')) {
     time: document.getElementById('input-time').value, error: document.getElementById('deadline-error').textContent,
     period: document.querySelector('.ampm-btn[aria-pressed="true"]').dataset.period,
   }));
-  check('modal stays open with everything typed, texts and error translated', m.open && m.title === 'إضافة مهمة' && m.name === 'Half filled – نصف' && m.custom === 'my label' && m.label === 'other' && m.date === '31/02/2026' && m.time === '4:15' && m.period === 'PM' && m.error === 'يجب أن يكون اليوم بين 01 و28 في فبراير 2026', JSON.stringify(m));
+  check('modal stays open with everything typed, texts and error translated', m.open && m.title === 'إضافة مهمة' && m.name === 'Half filled – نصف' && m.custom === 'my label' && m.label === 'other' && m.date === '31/02/2026' && m.time === '4:15 م' && m.period === 'PM' && m.error === 'يجب أن يكون اليوم بين 01 و28 في فبراير 2026', JSON.stringify(m));
   await page.fill('#input-date', '20/10/2026');
   await page.click('#btn-save');
   const saved = (await stored(page)).find(x => x.name === 'Half filled – نصف');
@@ -821,9 +821,9 @@ if (run('offline')) {
       icons: document.querySelectorAll('svg.lucide').length,
     };
   });
-  check('offline in Arabic: UI, local Cairo font from the cache, icons', r.dir === 'rtl' && r.title === 'مدير المهام' && r.cairo.includes('loaded') && r.date === '1 يناير 2030، 10:00 ص' && r.icons >= 7, JSON.stringify(r));
+  check('offline in Arabic: UI, local Cairo font from the cache, icons', r.dir === 'rtl' && r.title === 'أول بأول: مهام وتذكيرات' && r.cairo.includes('loaded') && r.date === '1 يناير 2030، 10:00 ص' && r.icons >= 7, JSON.stringify(r));
   await page.click('#btn-lang');
-  check('offline switch to English works', (await page.textContent('.app-title')) === 'Task Manager');
+  check('offline switch to English works', (await page.textContent('.app-title')) === 'Awwal');
   check('offline: no console errors', offErrors.length === 0, offErrors.join(' | '));
   await context.close();
 }

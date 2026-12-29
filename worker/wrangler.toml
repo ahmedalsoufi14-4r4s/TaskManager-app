@@ -1,4 +1,4 @@
-# Task Manager AI: the Worker between the app and the Claude API.
+# Awwal AI: the Worker between the app and the Claude API.
 # No secrets here. The API key is the ANTHROPIC_API_KEY secret, added in
 # the Cloudflare dashboard (Settings > Variables and Secrets). The VAPID
 # private key for push is the VAPID_PRIVATE_JWK secret (wrangler secret put).
@@ -13,6 +13,10 @@ ALLOWED_ORIGIN = "https://ahmedalsoufi14-4r4s.github.io"
 # Requests per IP per minute, and requests for everyone per day (UTC)
 PER_MINUTE = "20"
 DAILY_CAP = "300"
+# Most one IP may use per day, so one person cannot use up the daily cap
+# for everyone: Claude requests, and recordings for /transcribe
+DAILY_PER_IP = "40"
+TRANSCRIBE_PER_IP = "20"
 # Recordings per day for /transcribe, counted apart; 300 of at most 35 s
 # stays inside Workers AI's free daily neurons
 TRANSCRIBE_CAP = "300"

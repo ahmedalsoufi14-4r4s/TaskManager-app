@@ -13,7 +13,7 @@ const errors = [];
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 
-async function setup({ time, timezoneId = 'Europe/London', locale = 'en-US', seed = [], viewport = { width: 1000, height: 900 }, store = {}, notify = false }) {
+async function setup({ time, timezoneId = 'Europe/London', locale = 'en-GB', seed = [], viewport = { width: 1000, height: 900 }, store = {}, notify = false }) {
   const context = await browser.newContext({ timezoneId, locale, viewport, acceptDownloads: true });
   await context.addInitScript(() => { try { if (localStorage.getItem('tour') === null) localStorage.setItem('tour', 'done'); } catch {} });
   const page = await context.newPage();
@@ -328,7 +328,7 @@ for (const [now, key, expect] of [
   await context.close();
 }
 
-// ── US and UK browsers look the same ──
+// ── US and UK browsers look the same, except the order in the date field ──
 {
   const snaps = [];
   for (const [locale, timezoneId] of [['en-US', 'Europe/London'], ['en-GB', 'Europe/London'], ['en-US', 'America/New_York'], ['en-GB', 'America/New_York']]) {
@@ -338,14 +338,16 @@ for (const [now, key, expect] of [
     const f = await fields(page);
     await page.click('#btn-calendar');
     snaps.push({
-      date: f.date, time: f.time, period: f.period, summaryStart: f.summary.split(' · ')[0],
+      locale, date: f.date, time: f.time, period: f.period, summaryStart: f.summary.split(' · ')[0],
       list: await page.textContent('.task-date'), tip: await page.getAttribute('.task-date', 'title'),
       calTitle: await page.textContent('#cal-title'), calHead: await page.$$eval('.calendar-grid th', x => x.map(y => y.textContent).join(' ')),
     });
     await context.close();
   }
-  check('US and UK browsers show identical dates and times', snaps.every(s => eq(s, snaps[0])), JSON.stringify(snaps[0]));
-  check('region snapshot values', snaps[0].date === '17/10/2026' && snaps[0].time === '3:05 PM' && snaps[0].list === '17 Oct 2026, 3:05 PM' && snaps[0].tip === 'Saturday, 17 October 2026 at 3:05 PM' && snaps[0].summaryStart === 'Due Sat 17 Oct 2026, 3:05 PM', JSON.stringify(snaps[0]));
+  const rest = ({ locale, date, ...others }) => others;
+  check('US and UK browsers show identical dates and times', snaps.every(s => eq(rest(s), rest(snaps[0]))), JSON.stringify(snaps[0]));
+  check('the date field follows the browser: month first for US, day first for UK', snaps.every(s => s.date === (s.locale === 'en-US' ? '10/17/2026' : '17/10/2026')), JSON.stringify(snaps.map(s => s.date)));
+  check('region snapshot values', snaps[0].time === '3:05 PM' && snaps[0].list === '17 Oct 2026, 3:05 PM' && snaps[0].tip === 'Saturday, 17 October 2026 at 3:05 PM' && snaps[0].summaryStart === 'Due Sat 17 Oct 2026, 3:05 PM', JSON.stringify(snaps[0]));
 }
 
 // ── Save, reload, edit round trip; validation reset; keyboard; tab order ──

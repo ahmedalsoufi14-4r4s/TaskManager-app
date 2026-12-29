@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Same Content Security Policy as the app (see index.html) -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+    <meta name="description" content="Privacy policy of Awwal: Tasks & Reminders. سياسة خصوصية أول بأول." />
+    <meta name="theme-color" content="#2e1f6b" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#3a2a85" media="(prefers-color-scheme: dark)" />
+    <title>Privacy policy · Awwal | سياسة الخصوصية · أول بأول</title>
+    <script src="boot.js"></script>
+    <link rel="icon" type="image/png" href="icons/icon-192.png" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="legal.css" />
+  </head>
+  <body class="legal">
+
+    <header class="legal-band">
+      <div class="legal-band-inner">
+        <a class="legal-brand" href="./">
+          <img src="icons/icon-192.png" alt="" width="40" height="40" />
+          <span class="legal-brand-name">Awwal <span lang="ar">أول بأول</span></span>
+        </a>
+        <div class="legal-actions">
+          <button type="button" class="legal-lang" id="legal-lang" lang="ar">العربية</button>
+          <a class="legal-back" href="./"><span data-en="Back to the app" data-ar="العودة إلى التطبيق">Back to the app</span></a>
+        </div>
+      </div>
+      <svg class="legal-wave" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22 C 200 4, 400 38, 600 22 S 1000 6, 1200 22 V40 H0z" /></svg>
+    </header>
+
+    <main class="legal-main">
+
+      <!-- ENGLISH -->
+      <article class="legal-doc" id="doc-en" lang="en" dir="ltr">
+        <h1>Privacy policy</h1>
+        <p class="legal-meta">Awwal: Tasks &amp; Reminders · version 1.0.0 · last updated 29 December 2026</p>
+
+        <section>
+          <h2>The short version</h2>
+          <ul>
+            <li>Your tasks stay on your device. There is no account, no advertising, no analytics and no tracking.</li>
+            <li>Some optional features send limited data to the services named below. They are off until you turn them on, and each section says what is sent.</li>
+            <li>We never sell your data.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>What is stored on your device</h2>
+          <p>Awwal keeps everything in your browser's own storage on your device: your tasks and their labels, priorities, deadlines, reminders and checklists, your settings (language, theme, switches), and the app's files so it works offline. If you turn on reminders while the app is closed, a copy of your tasks' names and times is also kept in the browser's database so the notification can be shown. If you use sync, your sync code is kept here too.</p>
+          <p>Clearing the site's data in your browser, or uninstalling the app, removes all of this. A backup or report you export is a file you keep, and only you hold it.</p>
+        </section>
+
+        <section>
+          <h2>AI features (off by default)</h2>
+          <p>When you turn on AI features in the menu, the text you type in the quick add bar, the name of a new task (to suggest a label and priority), and, for Plan my day, the name, deadline, label and priority of up to 25 of your open tasks are sent to our small server program (a Cloudflare Worker), which passes them to Claude, an AI model by Anthropic, to read them and answer. Your language, time zone and the current time are sent with them so dates are understood correctly.</p>
+          <p>Our server does not store this text. Its logs hold only counts (how much was processed) and error types, never what you typed. Anthropic processes the text under its own terms and privacy policy. Please do not put passwords or other secrets in task names if you use AI features.</p>
+        </section>
+
+        <section>
+          <h2>Voice input (off unless you tap the microphone)</h2>
+          <p>The microphone is used only while you tap it, and only if AI features are on. In most browsers (Chrome, Edge, Safari and phone browsers) the browser's own speech recognition turns your voice into text; your audio is handled by your browser and its maker under their own privacy policy, not by us. Where the browser has none (for example Brave), Awwal records up to 30 seconds and sends the recording to our server, which has Cloudflare Workers AI turn it into text. The recording is not stored; only the text comes back.</p>
+        </section>
+
+        <section>
+          <h2>Sync between devices (off by default)</h2>
+          <p>Sync works without an account. Your tasks are encrypted on your device with a key made from your sync code, and the code itself never leaves your device. The server (Cloudflare D1) stores only the encrypted tasks, an identifier made from the code, and sizes and times it needs to run. It cannot read your tasks. Anyone who has your sync code can read and change your synced tasks, so keep it private and never post it publicly.</p>
+          <p>Deleted tasks are removed from the server after 30 days, and a sync space nobody has opened for a year is deleted automatically. Turning sync off on a device keeps its tasks there and stops it syncing, but does not remove the encrypted copy from the server before that time.</p>
+        </section>
+
+        <section>
+          <h2>Reminders while the app is closed</h2>
+          <p>If you turn on notifications, your browser gives Awwal a push address from its push service (run by Google, Mozilla, Apple or Microsoft, depending on your browser). Our server stores that address, a hash of a secret code for your device, and the times your reminders are due. It never stores what a reminder is about: the notification text comes from the copy on your device. Turning notifications off in Awwal removes your schedule from the server at once, and a device that has not been used for 60 days is removed automatically.</p>
+          <p>On a computer, the browser must be running for reminders to arrive; the app itself can be closed.</p>
+        </section>
+
+        <section>
+          <h2>Smart search (off by default)</h2>
+          <p>Smart search downloads a language model of about 138 MB once, from Hugging Face, and a small runtime file from jsDelivr. Those services see your IP address and the download request, like any website. Your task text is processed on your device and is never sent.</p>
+        </section>
+
+        <section>
+          <h2>Camera</h2>
+          <p>The camera is used only when you choose to scan a sync QR code. Images stay on your device.</p>
+        </section>
+
+        <section>
+          <h2>Limits, IP addresses and hosting</h2>
+          <p>To stop one person from using up the shared allowance for AI features, our server counts requests per IP address: a count per minute held in memory, and a count per day kept for that day only and deleted after the next day begins (UTC). Your IP address is not used for anything else.</p>
+          <p>The app is hosted on GitHub Pages, and our server runs on Cloudflare. Like any web host, they may keep standard server logs (such as IP addresses) under their own policies.</p>
+        </section>
+
+        <section>
+          <h2>What we do not do</h2>
+          <p>No accounts, no ads, no analytics, no tracking cookies and no profiling. The browser storage Awwal uses holds your settings and tasks, not tracking identifiers. Awwal is not directed at children under 13 and does not knowingly collect their personal information.</p>
+        </section>
+
+        <section>
+          <h2>Your choices</h2>
+          <p>You can turn off AI features, smart search, notifications and sync at any time in the menu, export or back up your tasks, and delete everything on a device by clearing the site's data. If you are in a country with data protection rights (such as the EU or UK), you may ask about the little data our server can hold; because it holds no names or task text, we may not be able to tell which data is yours.</p>
+        </section>
+
+        <section>
+          <h2>Changes</h2>
+          <p>If this policy changes, the new version will be published on this page with a new date, and the version number of the app in About will change.</p>
+        </section>
+
+        <section>
+          <h2>Contact</h2>
+          <p>Questions or concerns: open an issue at <a href="https://github.com/ahmedalsoufi14-4r4s/TaskManager-app/issues" target="_blank" rel="noopener">GitHub Issues</a>. Issues are public, so please do not post personal information, task text or your sync code there.</p>
+        </section>
+      </article>
+
+      <!-- ARABIC -->
+      <article class="legal-doc" id="doc-ar" lang="ar" dir="rtl">
+        <h1>سياسة الخصوصية</h1>
+        <p class="legal-meta">أول بأول: مهام وتذكيرات · الإصدار 1.0.0 · آخر تحديث 29 ديسمبر 2026</p>
+
+        <section>
+          <h2>باختصار</h2>
+          <ul>
+            <li>مهامك تبقى على جهازك. لا حساب ولا إعلانات ولا تحليلات ولا تتبّع.</li>
+            <li>بعض الميزات الاختيارية ترسل بيانات محدودة إلى الخدمات المذكورة أدناه. وهي متوقفة حتى تشغّلها، وكل قسم يوضّح ما الذي يُرسَل.</li>
+            <li>لا نبيع بياناتك أبدًا.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>ما الذي يُخزَّن على جهازك</h2>
+          <p>يحتفظ «أول بأول» بكل شيء في مساحة التخزين الخاصة بالمتصفح على جهازك: مهامك وتصنيفاتها وأولوياتها ومواعيدها وتذكيراتها وقوائمها الفرعية، وإعداداتك (اللغة والمظهر والمفاتيح)، وملفات التطبيق ليعمل دون إنترنت. وإذا فعّلت التذكيرات والتطبيق مغلق، تُحفَظ أيضًا نسخة من أسماء مهامك ومواعيدها في قاعدة بيانات المتصفح ليظهر الإشعار. وإذا استخدمت المزامنة يُحفَظ رمز المزامنة هنا أيضًا.</p>
+          <p>مسح بيانات الموقع من المتصفح، أو إزالة التطبيق، يحذف كل ذلك. والنسخة الاحتياطية أو التقرير الذي تصدّره ملف تحتفظ به أنت وحدك.</p>
+        </section>
+
+        <section>
+          <h2>ميزات الذكاء الاصطناعي (متوقفة افتراضيًا)</h2>
+          <p>عند تشغيل ميزات الذكاء الاصطناعي من القائمة، يُرسَل النص الذي تكتبه في شريط الإضافة السريعة، واسم المهمة الجديدة (لاقتراح تصنيف وأولوية)، وفي «خطة يومي» اسم كل مهمة من مهامك المفتوحة (حتى 25 مهمة) وموعدها وتصنيفها وأولويتها، إلى برنامج الخادم الصغير الخاص بنا (Cloudflare Worker) الذي يمررها إلى Claude، نموذج الذكاء الاصطناعي من Anthropic، ليقرأها ويجيب. وتُرسَل معها لغتك ومنطقتك الزمنية والوقت الحالي ليُفهَم التاريخ بشكل صحيح.</p>
+          <p>لا يحفظ خادمنا هذا النص. سجلاته لا تحوي إلا أعدادًا (مقدار ما عولج) وأنواع الأخطاء، ولا تحوي أبدًا ما كتبته. وتعالج Anthropic النص وفق شروطها وسياسة الخصوصية الخاصة بها. يُرجى ألا تكتب كلمات مرور أو أسرارًا في أسماء المهام إذا استخدمت ميزات الذكاء الاصطناعي.</p>
+        </section>
+
+        <section>
+          <h2>الإدخال الصوتي (متوقف ما لم تضغط على الميكروفون)</h2>
+          <p>لا يُستخدم الميكروفون إلا عندما تضغط عليه، وإلا إذا كانت ميزات الذكاء الاصطناعي مفعّلة. في معظم المتصفحات (Chrome وEdge وSafari ومتصفحات الهواتف) يحوّل التعرّف على الكلام المدمج في المتصفح صوتَك إلى نص، ويعالج المتصفح والجهة المصنّعة له الصوت وفق سياسة الخصوصية الخاصة بهما، لا نحن. وحيث لا يتوفر ذلك في المتصفح (مثل Brave) يسجّل «أول بأول» حتى 30 ثانية ويرسل التسجيل إلى خادمنا الذي يستخدم Cloudflare Workers AI لتحويله إلى نص. لا يُحفَظ التسجيل؛ يعود النص فقط.</p>
+        </section>
+
+        <section>
+          <h2>المزامنة بين الأجهزة (متوقفة افتراضيًا)</h2>
+          <p>تعمل المزامنة دون حساب. تُشفَّر مهامك على جهازك بمفتاح مصنوع من رمز المزامنة، ولا يغادر الرمز نفسه جهازك أبدًا. ولا يحفظ الخادم (Cloudflare D1) إلا المهام المشفّرة ومعرّفًا مصنوعًا من الرمز وأحجامًا وأوقاتًا يحتاجها ليعمل، ولا يستطيع قراءة مهامك. ومن يملك رمز المزامنة يستطيع قراءة مهامك المتزامنة وتعديلها، فاحتفظ به سرًّا ولا تنشره علنًا.</p>
+          <p>تُحذَف المهام المحذوفة من الخادم بعد 30 يومًا، وتُحذَف تلقائيًا مساحة المزامنة التي لم يفتحها أحد لمدة سنة. وإيقاف المزامنة على جهاز يُبقي مهامه فيه ويوقف مزامنته، لكنه لا يزيل النسخة المشفّرة من الخادم قبل ذلك الموعد.</p>
+        </section>
+
+        <section>
+          <h2>التذكيرات والتطبيق مغلق</h2>
+          <p>إذا فعّلت الإشعارات يمنح متصفحك «أول بأول» عنوان إشعارات من خدمة الإشعارات التابعة له (تديرها Google أو Mozilla أو Apple أو Microsoft بحسب متصفحك). ويحفظ خادمنا هذا العنوان، وبصمة (hash) لرمز سري خاص بجهازك، ومواعيد استحقاق تذكيراتك. ولا يحفظ أبدًا موضوع التذكير: نص الإشعار يأتي من النسخة الموجودة على جهازك. وإيقاف الإشعارات في «أول بأول» يحذف جدولك من الخادم فورًا، ويُحذَف تلقائيًا أي جهاز لم يُستخدم لمدة 60 يومًا.</p>
+          <p>على الحاسوب يجب أن يكون المتصفح قيد التشغيل لتصل التذكيرات، أما التطبيق نفسه فيمكن إغلاقه.</p>
+        </section>
+
+        <section>
+          <h2>البحث الذكي (متوقف افتراضيًا)</h2>
+          <p>ينزّل البحث الذكي نموذجًا لغويًا بحجم 138 ميغابايت تقريبًا مرة واحدة من Hugging Face، وملف تشغيل صغيرًا من jsDelivr. وترى هاتان الخدمتان عنوان IP وطلب التنزيل كأي موقع إلكتروني. أما نص مهامك فيُعالَج على جهازك ولا يُرسَل أبدًا.</p>
+        </section>
+
+        <section>
+          <h2>الكاميرا</h2>
+          <p>لا تُستخدم الكاميرا إلا عندما تختار مسح رمز QR للمزامنة. وتبقى الصور على جهازك.</p>
+        </section>
+
+        <section>
+          <h2>الحدود وعناوين IP والاستضافة</h2>
+          <p>لمنع شخص واحد من استهلاك الحصة المشتركة لميزات الذكاء الاصطناعي، يعدّ خادمنا الطلبات لكل عنوان IP: عدّاد في الدقيقة يُحفَظ في الذاكرة، وعدّاد في اليوم يُحفَظ لذلك اليوم فقط ويُحذَف بعد بدء اليوم التالي (بالتوقيت العالمي UTC). ولا يُستخدم عنوان IP لأي غرض آخر.</p>
+          <p>يُستضاف التطبيق على GitHub Pages، ويعمل خادمنا على Cloudflare. وكأي استضافة قد تحتفظ هاتان الجهتان بسجلات خوادم عادية (مثل عناوين IP) وفق سياساتهما.</p>
+        </section>
+
+        <section>
+          <h2>ما لا نفعله</h2>
+          <p>لا حسابات ولا إعلانات ولا تحليلات ولا ملفات تعريف ارتباط للتتبّع ولا بناء ملفات عن المستخدمين. وتخزين المتصفح الذي يستخدمه «أول بأول» يحوي إعداداتك ومهامك لا معرّفات تتبّع. «أول بأول» غير موجّه للأطفال دون 13 سنة ولا يجمع معلومات شخصية عنهم عن علم.</p>
+        </section>
+
+        <section>
+          <h2>خياراتك</h2>
+          <p>يمكنك إيقاف ميزات الذكاء الاصطناعي والبحث الذكي والإشعارات والمزامنة في أي وقت من القائمة، وتصدير مهامك أو نسخها احتياطيًا، وحذف كل شيء على الجهاز بمسح بيانات الموقع. وإذا كنت في بلد لديه حقوق لحماية البيانات (مثل الاتحاد الأوروبي أو المملكة المتحدة) فيمكنك الاستفسار عن القليل الذي قد يحتفظ به خادمنا؛ ولأنه لا يحفظ أسماء ولا نصوص مهام فقد لا نستطيع تحديد أي البيانات تخصّك.</p>
+        </section>
+
+        <section>
+          <h2>التغييرات</h2>
+          <p>إذا تغيّرت هذه السياسة تُنشَر النسخة الجديدة في هذه الصفحة بتاريخ جديد، ويتغيّر رقم إصدار التطبيق في «حول».</p>
+        </section>
+
+        <section>
+          <h2>التواصل</h2>
+          <p>للأسئلة أو الملاحظات افتح بلاغًا في <a href="https://github.com/ahmedalsoufi14-4r4s/TaskManager-app/issues" target="_blank" rel="noopener">GitHub Issues</a>. البلاغات علنية، لذا يُرجى عدم نشر معلومات شخصية أو نصوص مهام أو رمز المزامنة فيها.</p>
+        </section>
+      </article>
+
+    </main>
+
+    <script src="legal.js"></script>
+  </body>
+</html>

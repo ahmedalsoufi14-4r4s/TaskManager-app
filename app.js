@@ -312,6 +312,19 @@ const GROUP_ICONS = {
 
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
 
+// Tasks from a backup file or another device keep every field as it is, but
+// the fields the page puts into markup are made safe: the name and label are
+// text, the priority is one of the three, the deadline is text. A valid task
+// comes out unchanged; something that is not a task comes out null.
+function cleanTask(task) {
+  if (!task || typeof task !== 'object' || Array.isArray(task)) return null;
+  const clean = { ...task, name: String(task.name ?? '') };
+  if ('label' in task) clean.label = String(task.label ?? 'other');
+  if ('priority' in task && PRIORITY_RANK[task.priority] === undefined) clean.priority = 'low';
+  if ('datetime' in task && typeof task.datetime !== 'string') clean.datetime = '';
+  return clean;
+}
+
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // Tasks already shown once. Only first load and new tasks animate in, so
@@ -812,10 +825,11 @@ function toDatetimeValue(d) {
   return `${toDateValue(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// "YYYY-MM-DD" to "DD/MM/YYYY"
+// "YYYY-MM-DD" to "DD/MM/YYYY" (month first where the browser's date order
+// is, in English)
 function toDateText(value) {
   const [year, month, day] = value.split('-');
-  return formatDigits(`${day}/${month}/${year}`);
+  return formatDigits(dateMonthFirst() ? `${month}/${day}/${year}` : `${day}/${month}/${year}`);
 }
 
 // "HH:MM" (24-hour) to "3:00 PM"
@@ -824,13 +838,10 @@ function toTimeText(value) {
   return formatClock(hours, minutes);
 }
 
-// Text for the time field, which stays left to right. In Arabic it holds
-// only "3:00": a ص/م typed after it would land on the wrong side for a
-// right-to-left reader, and the ص/م buttons beside it already show it.
+// Text for the time field, which stays left to right: "3:00 PM" or "3:00 م",
+// the same in both languages
 function toTimeFieldText(value) {
-  if (currentLang !== 'ar') return toTimeText(value);
-  const [hours, minutes] = value.split(':').map(Number);
-  return formatDigits(`${hours % 12 || 12}:${pad(minutes)}`);
+  return toTimeText(value);
 }
 
 // Reads DD/MM/YYYY, also 1/2/2026, 1-2-2026, 1.2.2026, 01022026 and
@@ -841,7 +852,8 @@ function parseDateText(text) {
   if (!value) return null;
   const m = value.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/) || value.match(/^(\d{2})(\d{2})(\d{4})$/);
   if (!m) return { error: () => t('error.dateFormat') };
-  const [day, month, year] = m.slice(1, 4).map(Number);
+  const [first, second, year] = m.slice(1, 4).map(Number);
+  const [day, month] = dateMonthFirst() ? [second, first] : [first, second];
   if (year < 1900) return { error: () => t('error.year', { min: 1900 }) };
   if (month < 1 || month > 12) {
     return { error: () => t('error.month', { from: formatDigits('01'), to: 12 }) };
@@ -1287,6 +1299,7 @@ repeatDaysEl.addEventListener('click', (e) => {
 // later ones. The question sits above the form's buttons.
 function askRepeatScope(completed) {
   repeatAskCompleted = completed;
+  hideDiscardAsk();
   repeatAsk.hidden = false;
   repeatAsk.scrollIntoView({ block: 'nearest' });
   document.getElementById('btn-repeat-this').focus();
@@ -1412,13 +1425,16 @@ inputDate.addEventListener('blur', (e) => {
   }
 });
 
-// Tidy a typed time such as "230pm" into "2:30 PM" when leaving the field
+// Tidy a typed time such as "230pm" into "2:30 PM" when leaving the field,
+// and point out one that cannot be read (25:00) at once, not only on Save
 inputTime.addEventListener('blur', () => {
   const result = parseTime(inputTime.value);
   if (result) {
     inputTime.value = toTimeFieldText(result.time);
     timePeriod = result.period;
     updateDeadlineSummary();
+  } else if (inputTime.value.trim()) {
+    showFieldError(inputTime, () => t('error.timeFormat', { example: formatClock(14, 30) }), false);
   }
 });
 
@@ -1757,6 +1773,7 @@ function openModal(task = null) {
   setReminderField(task ? taskReminder(task) : defaultReminder());
   setRepeatField(task ? taskRepeat(task) : null, task ? task.datetime : '');
   hideRepeatAsk();
+  hideDiscardAsk();
   setChecklistField(task ? taskChecklist(task) : []);
 
   updateQuickDateTitles();
@@ -1779,7 +1796,35 @@ function openModal(task = null) {
   modalOverlay.classList.remove('leaving');
   modalOverlay.classList.add('active');
   inputName.focus();
+  formAtOpen = formState();
 }
+
+// What the form held when it opened, to tell whether closing loses anything
+let formAtOpen = '';
+const formState = () => JSON.stringify([...modalOverlay.querySelectorAll('input, select, textarea')]
+  .map(el => el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value));
+const discardAsk = document.getElementById('discard-ask');
+
+function hideDiscardAsk() {
+  discardAsk.hidden = true;
+}
+
+// Cancel, the X, a tap outside and Esc: a form with changes asks first, so
+// typing is never lost by accident. Saving and deleting close it directly.
+function requestCloseModal() {
+  if (!discardAsk.hidden) return hideDiscardAsk();
+  if (formState() === formAtOpen) return closeModal();
+  hideRepeatAsk();
+  discardAsk.hidden = false;
+  discardAsk.scrollIntoView({ block: 'nearest' });
+  document.getElementById('btn-keep-editing').focus();
+}
+
+document.getElementById('btn-keep-editing').addEventListener('click', () => {
+  hideDiscardAsk();
+  inputName.focus();
+});
+document.getElementById('btn-discard').addEventListener('click', closeModal);
 
 function closeModal() {
   closeCalendar(false);
@@ -1821,8 +1866,9 @@ let toastExtra = null;
 
 // Short message at the bottom of the screen, with an optional action
 // button (used for Undo) and a second one (extra: { key, run }). Hides
-// itself after 6 seconds. getText returns the message in the current
-// language, so it follows a language switch.
+// itself after 6 seconds, 10 when there is an action, and waits while the
+// pointer is over it or a button in it has focus. getText returns the
+// message in the current language, so it follows a language switch.
 function showToast(getText, actionKey = null, onAction = null, extra = null) {
   toastText = getText;
   toastActionKey = actionKey;
@@ -1832,20 +1878,39 @@ function showToast(getText, actionKey = null, onAction = null, extra = null) {
   toastAction2.hidden = !extra;
   toastCallback = onAction;
   toastEl.classList.add('active');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(hideToast, 6000);
+  startToastTimer();
 }
+
+function startToastTimer() {
+  clearTimeout(toastTimer);
+  if (toastHeld) return;
+  toastTimer = setTimeout(hideToast, toastActionKey || toastExtra ? 10000 : 6000);
+}
+
+// Reading time: the timer stops over the message and while a button in it
+// has focus. Only a mouse counts as over, so a tap never leaves it stuck.
+let toastHeld = false;
+const holdToast = hold => {
+  toastHeld = hold;
+  if (hold) clearTimeout(toastTimer);
+  else if (toastEl.classList.contains('active') && !toastEl.contains(document.activeElement)) startToastTimer();
+};
+toastEl.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') holdToast(true); });
+toastEl.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') holdToast(false); });
+toastEl.addEventListener('focusin', () => clearTimeout(toastTimer));
+toastEl.addEventListener('focusout', () => { if (!toastHeld) holdToast(false); });
 
 function renderToast() {
   if (!toastText) return;
   toastMessage.textContent = toastText();
   toastAction.textContent = toastActionKey ? t(toastActionKey) : '';
-  if (toastExtra) toastAction2.textContent = t(toastExtra.key);
+  toastAction2.textContent = toastExtra ? t(toastExtra.key) : '';
 }
 
 function hideToast() {
   toastEl.classList.remove('active');
   toastCallback = null;
+  toastHeld = false;
 }
 
 toastAction.addEventListener('click', () => {
@@ -1867,11 +1932,11 @@ toastAction2.addEventListener('click', () => {
 
 btnAdd.addEventListener('click', () => openModal());
 
-document.getElementById('btn-close-modal').addEventListener('click', closeModal);
-document.getElementById('btn-cancel').addEventListener('click', closeModal);
+document.getElementById('btn-close-modal').addEventListener('click', requestCloseModal);
+document.getElementById('btn-cancel').addEventListener('click', requestCloseModal);
 
 modalOverlay.addEventListener('click', (e) => {
-  if (e.target === modalOverlay) closeModal();
+  if (e.target === modalOverlay) requestCloseModal();
 });
 modalOverlay.addEventListener('animationend', endLeave);
 
@@ -1991,7 +2056,8 @@ function saveTask(completed, scope) {
   checkNotifications();
   if (completing) completeTasks([taskData.id]);
   else if (passed && notificationState() === 'on') showToast(() => t('toast.reminderPassed'));
-  else if (!(existing && checklistDone(taskChecklist(existing)))) offerComplete(taskData);
+  else if (!existing) announceAdded(taskData);
+  else if (!checklistDone(taskChecklist(existing))) offerComplete(taskData);
   return true;
 }
 
@@ -2151,12 +2217,18 @@ function addQuickTask(fields) {
   saveTasks();
   applyFilterAndSearch();
   checkNotifications();
+  announceAdded(task);
+  return task;
+}
+
+// "Task added" with Undo and Edit, after the quick bar or the form
+function announceAdded(task) {
+  const { datetime, repeat } = task;
   showToast(() => !datetime ? t('toast.addedNoDate')
     : repeat ? t('toast.addedRepeat', { date: formatDate(datetime), repeat: repeatText(repeat) })
     : t('toast.added', { date: formatDate(datetime) }),
     'toast.undo', () => removeAddedTask(task.id),
     { key: 'task.edit', run: () => openTask(task.id) });
-  return task;
 }
 
 // Undo for a task just added: it fades out, with no toast of its own
@@ -3105,7 +3177,6 @@ function loadAi() {
 
 function setAi(on, save = true) {
   prefAi.checked = on;
-  document.getElementById('welcome-ai').checked = on;
   if (save) localStorage.setItem('ai', on ? 'on' : 'off');
   document.documentElement.classList.toggle('ai-on', on);
   if (on) loadAi();
@@ -3429,7 +3500,7 @@ document.getElementById('btn-export').addEventListener('click', () => {
 // Backup. Tour samples are left out, as in localStorage.
 function backupTasks() {
   const data = JSON.stringify(tasks.filter(task => !task.sample), null, 2);
-  downloadFile('tasks-backup.json', data, 'application/json');
+  downloadFile('awwal-backup.json', data, 'application/json');
   localStorage.setItem('backupCheck', String(Date.now()));
 }
 
@@ -3487,7 +3558,7 @@ document.getElementById('restore-file-input').addEventListener('change', (e) => 
       if (!Array.isArray(restored)) throw new Error();
       // Ids are kept as strings; a missing or duplicate id gets a new one
       const seenIds = new Set();
-      tasks = restored.map(t => {
+      tasks = restored.map(cleanTask).filter(Boolean).map(t => {
         let id = t.id == null || t.id === '' ? '' : String(t.id);
         if (!id || seenIds.has(id)) id = generateId();
         seenIds.add(id);
@@ -3535,8 +3606,9 @@ function applyLanguage() {
   const other = currentLang === 'ar' ? 'en' : 'ar';
   root.lang = currentLang;
   root.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
-  document.title = t('app.title');
+  document.title = t('app.pageTitle');
   translatePage();
+  renderAbout();
 
   // The header button names the language you would switch to
   btnLang.textContent = LANGUAGE_NAMES[other];
@@ -3626,7 +3698,6 @@ const welcomeTitle   = document.getElementById('welcome-title');
 const welcomeSamples = document.getElementById('welcome-samples');
 const welcomeText    = document.getElementById('welcome-text');
 const welcomeStart   = document.getElementById('btn-welcome-start');
-const welcomeAi      = document.getElementById('welcome-ai');
 let welcomeOpener = null;
 let welcomeFirst = false;
 const guideFiles = {};
@@ -3727,7 +3798,6 @@ function openWelcome(first, opener = document.activeElement) {
   welcomeStart.dataset.i18n = first ? 'welcome.basics' : 'welcome.start';
   [welcomeTitle, welcomeText, welcomeStart].forEach(el => { el.textContent = t(el.dataset.i18n); });
   welcomeSamples.checked = true;
-  welcomeAi.checked = prefAi.checked;
   welcomeOverlay.classList.remove('leaving');
   welcomeOverlay.classList.add('active');
   welcomeStart.focus();
@@ -3754,8 +3824,6 @@ welcomeStart.addEventListener('click', () => {
   startTour({ opener: welcomeOpener, samples: welcomeSamples.checked, basics: welcomeFirst });
 });
 document.getElementById('btn-welcome-skip').addEventListener('click', skipWelcome);
-// Turns AI features on (or off again) at once, like the menu's switch
-welcomeAi.addEventListener('change', () => setAi(welcomeAi.checked));
 welcomeOverlay.addEventListener('click', (e) => {
   if (e.target === welcomeOverlay) skipWelcome();
 });
@@ -3771,6 +3839,7 @@ function offerTour() {
 
 document.getElementById('btn-tour').addEventListener('click', (e) => takeTour(e.currentTarget));
 document.getElementById('btn-help').addEventListener('click', (e) => openHelpPanel(e.currentTarget));
+document.getElementById('btn-empty-help').addEventListener('click', (e) => openHelpPanel(e.currentTarget));
 document.getElementById('btn-stats').addEventListener('click', (e) => openStatsPage(e.currentTarget));
 document.getElementById('btn-stats-card').addEventListener('click', (e) => openStatsPage(e.currentTarget));
 document.getElementById('btn-install-help').addEventListener('click', (e) => openHelpPanel(e.currentTarget, 'install'));
@@ -3800,6 +3869,38 @@ function isTypingTarget(el) {
 // The smart search prompt (semantic.js) also takes Esc and blocks N
 const smartOverlay = document.getElementById('smart-overlay');
 
+// ── About ──
+// The version shown in About and in the changelog (CHANGELOG.md)
+const APP_VERSION = '1.0.0';
+const aboutOverlay = document.getElementById('about-overlay');
+const aboutVersion = document.getElementById('about-version');
+let aboutOpener = null;
+
+function renderAbout() {
+  aboutVersion.textContent = t('about.version', { version: APP_VERSION });
+}
+
+function openAbout() {
+  aboutOpener = document.activeElement;
+  renderAbout();
+  aboutOverlay.classList.remove('leaving');
+  aboutOverlay.classList.add('active');
+  document.getElementById('btn-about-done').focus();
+}
+
+function closeAbout() {
+  if (!aboutOverlay.classList.contains('active')) return;
+  aboutOverlay.classList.remove('active');
+  playLeave(aboutOverlay);
+  restoreFocus(aboutOpener, document.getElementById('btn-about'));
+}
+
+document.getElementById('btn-about').addEventListener('click', openAbout);
+document.getElementById('btn-about-done').addEventListener('click', closeAbout);
+document.getElementById('btn-close-about').addEventListener('click', closeAbout);
+aboutOverlay.addEventListener('click', (e) => { if (e.target === aboutOverlay) closeAbout(); });
+aboutOverlay.addEventListener('animationend', endLeave);
+
 // Adds semantic.js the first time smart search may be needed. Once loaded
 // it catches up with the page by itself.
 let smartRequested = false;
@@ -3817,7 +3918,8 @@ document.addEventListener('keydown', (e) => {
   // the card menu take their own)
   if (e.key === 'Escape') {
     if (!calendar.hidden) closeCalendar();
-    else if (modalOverlay.classList.contains('active')) closeModal();
+    else if (aboutOverlay.classList.contains('active')) closeAbout();
+    else if (modalOverlay.classList.contains('active')) requestCloseModal();
     else if (smartOverlay.classList.contains('active')) closeSmartDialog();
     else if (welcomeOverlay.classList.contains('active')) skipWelcome();
     else if (asideOverlay.classList.contains('active')) closeAside();
@@ -3831,7 +3933,7 @@ document.addEventListener('keydown', (e) => {
   // physical key, so they also work with an Arabic keyboard layout.
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (isTypingTarget(e.target)) return;
-  if ([modalOverlay, asideOverlay, smartOverlay, welcomeOverlay].some(el => el.classList.contains('active'))) return;
+  if ([modalOverlay, asideOverlay, smartOverlay, welcomeOverlay, aboutOverlay].some(el => el.classList.contains('active'))) return;
   if (document.querySelector('.stats-overlay.active, .sync-overlay.active')) return;
 
   // Delete: the selected tasks in Select mode, else the focused card
@@ -3942,6 +4044,22 @@ function init() {
     if (tasks.length) setTimeout(offerTour, 1500);
     else openWelcome(true);
   }
+  openShortcut();
+}
+
+// The app's shortcuts (manifest.webmanifest): ?shortcut=new opens the new
+// task form, ?shortcut=calendar the month view. The address is cleaned at
+// once, and nothing opens over the welcome card.
+function openShortcut() {
+  const params = new URLSearchParams(location.search);
+  const shortcut = params.get('shortcut');
+  if (!shortcut) return;
+  params.delete('shortcut');
+  const rest = params.toString();
+  history.replaceState(null, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
+  if (welcomeOverlay.classList.contains('active')) return;
+  if (shortcut === 'new') setTimeout(() => openModal(), 0);
+  else if (shortcut === 'calendar') document.querySelector('[data-view="month"]').click();
 }
 
 init();

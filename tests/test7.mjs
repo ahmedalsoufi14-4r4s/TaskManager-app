@@ -570,7 +570,12 @@ function diff(a, b, area, mean = false) {
 }
 
 // Content hidden, so only the background is compared
-const hideContent = page => page.addStyleTag({ content: '.header > *, .stats, .main > * { visibility: hidden !important; }' });
+// (a constructed stylesheet: the page's policy allows no style elements)
+const hideContent = page => page.evaluate(() => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync('.header > *, .stats, .main > * { visibility: hidden !important; }');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+});
 
 if (run('motion')) {
   for (const [theme, w, h] of [['light', 1280, 900], ['dark', 375, 800]]) {
@@ -632,7 +637,7 @@ if (run('motion')) {
   const still = diff(a, b, { x: 0, y: 0, w: 1280, h: 900 });
   const anims = await page.evaluate(() => document.getAnimations().length);
   check('reduced motion: background completely still, no animations at all', still === 0 && anims === 0, `${still} ${anims}`);
-  await page.evaluate(() => document.querySelectorAll('style').forEach(s => s.textContent.includes('visibility: hidden') && s.remove()));
+  await page.evaluate(() => { document.adoptedStyleSheets = []; });
   await page.click('#btn-select');
   await rowFor(page, 'Call the bank').locator('.task-name').click();
   await page.click('#btn-select-delete');

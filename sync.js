@@ -116,7 +116,7 @@ async function syncOpen(keys, item) {
     const task = entry.task;
     if (!task || typeof task !== 'object' || task.id !== entry.id || typeof task.name !== 'string') return null;
     const { sample, ...kept } = task;
-    return { id: entry.id, at: entry.at, task: { ...kept, completed: kept.completed === true, updatedAt: entry.at } };
+    return { id: entry.id, at: entry.at, task: cleanTask({ ...kept, completed: kept.completed === true, updatedAt: entry.at }) };
   } catch {
     return null;
   }

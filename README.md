@@ -1,11 +1,13 @@
-# Task Manager
+# Awwal (أول بأول)
 
-A fast, private task manager that works offline, installs like an app, and speaks English and Arabic. It is built with plain HTML, CSS and JavaScript, with no framework and no build step. Your tasks stay on your device unless you choose to turn on sync or the AI features.
+*Stay on top of it, one task at a time.* — *خلّص مهامك أول بأول*
+
+Awwal is a fast, private task manager that works offline, installs like an app, and speaks English and Arabic. It is built with plain HTML, CSS and JavaScript, with no framework and no build step. Your tasks stay on your device unless you choose to turn on sync or the AI features.
 
 **Live app: https://ahmedalsoufi14-4r4s.github.io/TaskManager-app/**
 
 <p align="center">
-  <img src="docs/images/desktop-light.png" alt="The Task Manager on a desktop in light theme, with overdue, today and upcoming tasks" width="820">
+  <img src="docs/images/desktop-light.png" alt="Awwal on a desktop in light theme, with overdue, today and upcoming tasks" width="820">
 </p>
 
 ## Screenshots
@@ -127,11 +129,13 @@ The runner runs suites side by side and prints only a summary and the failures. 
 
 ## Privacy
 
+The full policy, in English and Arabic, is [privacy.html](privacy.html) (live: https://ahmedalsoufi14-4r4s.github.io/TaskManager-app/privacy.html). It is also linked from the app's menu and About. Questions or problems: [GitHub Issues](https://github.com/ahmedalsoufi14-4r4s/TaskManager-app/issues).
+
 There are no accounts, no analytics, no ads and no tracking. Fonts and icons are served from the app itself.
 
 **Always on the device.** Your tasks, checklists, settings and backups are stored in your browser (`localStorage`). Nothing is sent anywhere unless you turn on one of the features below. Clearing the site data removes them.
 
-**Notifications (optional, off by default).** With notifications on, reminders also arrive while the app is closed. The server (Cloudflare D1) stores only a random device ID, a hash of a secret device token, your browser's push address and the times your reminders are due. Never task names or any task text. Each minute it sends an empty push (no payload) to a device with a reminder due; the app's service worker then reads the due reminders on the device and shows them. Sent times are deleted, a push address the browser drops is deleted, a device unused for 60 days is deleted, and turning notifications off deletes this device's data at once. The browser's push service (Google, Mozilla, Microsoft or Apple) sees that a push arrived, but not what it is about.
+**Notifications (optional, off by default).** With notifications on, reminders also arrive while the app is closed (on a computer the browser must be running; the app itself can be closed). The server (Cloudflare D1) stores only a random device ID, a hash of a secret device token, your browser's push address and the times your reminders are due. Never task names or any task text. Each minute it sends an empty push (no payload) to a device with a reminder due; the app's service worker then reads the due reminders on the device and shows them. Sent times are deleted, a push address the browser drops is deleted, a device unused for 60 days is deleted, and turning notifications off deletes this device's data at once. The browser's push service (Google, Mozilla, Microsoft or Apple) sees that a push arrived, but not what it is about.
 
 **Smart search (optional).** It runs entirely on the device. Turning it on downloads the model once (about 138 MB) from the Hugging Face CDN and a small runtime file from jsDelivr, which can see your IP address as for any download. Task text never leaves the browser.
 
@@ -144,7 +148,7 @@ There are no accounts, no analytics, no ads and no tracking. Fonts and icons are
 | Plan my day | The name, deadline, label and priority of up to 25 of today's and overdue tasks, plus the date, time zone and language |
 | Voice | In browsers with built-in speech recognition, the browser's own service handles your voice. In others, the short recording (up to 35 seconds) is sent to the Worker and turned into text by Whisper on Cloudflare Workers AI |
 
-The Worker keeps no task text. Its logs hold the route name, token counts and error types. Cloudflare sees your IP address to apply the rate limits.
+The Worker keeps no task text. Its logs hold the route name, token counts and error types. Cloudflare sees your IP address to apply the rate limits. Each IP address also has a daily share of Claude and voice requests (so one person cannot use up the allowance for everyone); the count is kept for that day only and deleted after it.
 
 **Sync (optional, off by default).** Each task is encrypted on your device with a key made from your sync code. The sync code itself never leaves the device. Cloudflare D1 stores only a space ID derived from the code, a derived key for each task and the encrypted data. The server and Cloudflare cannot read your tasks. They can see that a space exists, how many items and how much data it holds, and when it was used, plus your IP address for rate limits. Deleted tasks are kept as encrypted records for 30 days. If you lose the sync code on every device, the data cannot be recovered.
 
@@ -152,6 +156,8 @@ The Worker keeps no task text. Its logs hold the route name, token counts and er
 
 ```
 index.html, app.js, style.css, i18n.js    the app
+boot.js                                    theme before the first paint (no inline script, for the CSP)
+privacy.html, legal.css, legal.js          the privacy policy page
 tips.js                                    tooltips and Help mode
 calendar.*, stats.*, sync.*, ai.*          features loaded when first used
 semantic.js, semantic-worker.js            smart search
@@ -160,5 +166,6 @@ reminders.js                               reminder rules and text, shared with 
 sw.js, manifest.webmanifest                offline, install, reminders while closed
 worker/                                    the Cloudflare Worker
 docs/                                      architecture notes and images
+CHANGELOG.md                               what changed in each version
 ```
 

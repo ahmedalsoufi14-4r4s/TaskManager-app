@@ -464,7 +464,7 @@ if (run('app')) {
   const names = seed.map(t => t.name);
   const dump = JSON.stringify(devices()) + d.sent.map(s => s.body).join();
   check('app: no task name or ID ever reaches the server', !names.some(n => dump.includes(n)) && !/"r[1-5]"/.test(dump));
-  check('app: the menu says reminders arrive even when the app is closed', (await d.page.textContent('#notif-hint')) === 'Reminders arrive even when the app is closed. Only their times and your browser’s push address are stored on the server.');
+  check('app: the menu says reminders arrive even when the app is closed', (await d.page.textContent('#notif-hint')) === 'Reminders arrive even when the app is closed. Only their times and your browser’s push address are stored on the server. On a computer, the browser must be running for reminders to arrive; the app itself can be closed.');
   const copy = await idb(d.page, ['tasks', 'lang', 'push']);
   check('app: the device keeps the copy the service worker reads (IndexedDB)', copy.tasks?.map(t => t.id).join() === 'r1,r2' && copy.tasks[0].name === 'Dentist appointment' && copy.lang === 'en' && /^[0-9a-f]{32}$/.test(copy.push?.device));
   await d.page.click('#btn-close-aside');
@@ -639,7 +639,7 @@ if (run('reasons')) {
     return { en: pick('en'), ar: pick('ar'), helpTips: HELP_TIPS };
   });
   check('reasons: the privacy line says what the server keeps', texts.en.privacy.endsWith('With notifications on, only reminder times and your browser’s push address are stored on the server.') && texts.ar.privacy.includes('مواعيد التذكيرات وعنوان الإشعارات'));
-  check('reasons: the tour and Help no longer say reminders need the app open', texts.en.guide.includes('even with the app closed') && !texts.en.guide.includes('no server') && texts.ar.guide.includes('والتطبيق مغلق'));
+  check('reasons: the tour and Help no longer say reminders need the app open', texts.en.guide.includes('with the app closed') && !texts.en.guide.includes('no server') && texts.ar.guide.includes('والتطبيق مغلق'));
   check('reasons: Help has a tip about Complete and Snooze', texts.helpTips.includes('reminders') && texts.en.tip.includes('Snooze 10 minutes') && texts.ar.tip.includes('تأجيل 10 دقائق'));
   check('reasons: the menu tip mentions the closed app', texts.en.pref.includes('app closed') && texts.ar.pref.includes('مغلق'));
   await off.context.close();

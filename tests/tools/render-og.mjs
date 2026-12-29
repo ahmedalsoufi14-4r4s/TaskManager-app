@@ -81,9 +81,9 @@ h1 { color: #fff; font-size: 60px; font-weight: 800; letter-spacing: -0.02em; li
   </svg>
   <div class="brand">
     <img src="${url('icons/icon-192.png')}" alt="">
-    <div><h1>Task Manager</h1><div class="ar">مدير المهام</div></div>
+    <div><h1>Awwal</h1><div class="ar">أول بأول</div></div>
   </div>
-  <p class="tag">Add tasks in plain words, get reminders and see your day at a glance.</p>
+  <p class="tag">Stay on top of it, one task at a time.</p>
   <div class="progress"><div class="row"><span>Today’s progress</span><b>3 of 4</b></div><div class="track"><div class="fill"></div></div></div>
 </div>
 <div class="quick"><span class="plus"></span><span class="text">Gym tomorrow 7pm</span><span class="btn">Add task</span></div>

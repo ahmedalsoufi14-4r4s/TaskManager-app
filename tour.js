@@ -42,7 +42,7 @@ const TOUR_STEPS = [
   { id: 'sync', icon: 'refresh-cw', aside: true, target: () => document.getElementById('btn-sync') },
   { id: 'theme', icon: 'sun-moon', aside: true, target: () => prefTheme.closest('.pref-row') },
   { id: 'notifications', icon: 'bell', aside: true,
-    target: () => [prefNotif.closest('.pref-row'), prefReminder.closest('.pref-row')] },
+    target: () => prefNotif.closest('.pref-row') },
   { id: 'ai', icon: 'wand-sparkles', aside: true, target: () => prefAi.closest('.pref-row') },
   { id: 'export', icon: 'file-text', aside: true, target: () => document.getElementById('btn-export') },
   { id: 'backup', icon: 'database-backup', aside: true,
@@ -450,11 +450,22 @@ function tourReveal() {
   const area = panel ? panel.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
   // The card's full height, not the room it was squeezed into last step
   tourBody.style.maxHeight = '';
+  // Width first, so the height is the one the card will really have
+  placeTour();
+  tourBody.style.maxHeight = '';
   const need = tourCard.offsetHeight + TOUR_GAP + TOUR_EDGE;
   // With room for the highlight's padding, so an element at the edge scrolls in
   const shown = box && box.top >= area.top + TOUR_PAD && box.bottom <= area.bottom - TOUR_PAD;
   const room = box && (window.innerHeight - box.bottom >= need || box.top >= need);
-  if (!shown || !room) els[0].scrollIntoView({ block: 'start' });
+  if (!shown || !room) {
+    els[0].scrollIntoView({ block: 'start' });
+    // At the end of a scroll area the element can't reach the top: scroll back
+    // so the card fits above it
+    const after = tourBox(els);
+    if (panel && after && window.innerHeight - after.bottom < need && after.top < need) {
+      panel.scrollTop -= need + TOUR_PAD - after.top;
+    }
+  }
 }
 
 // Keeps the highlight and card on the element while it moves (panels

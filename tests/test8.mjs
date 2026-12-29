@@ -745,7 +745,7 @@ if (run('layout')) {
       await settle(page);
       const d = await page.evaluate(() => {
         const box = document.querySelector('.smart-dialog').getBoundingClientRect();
-        const buttons = [...document.querySelectorAll('.smart-dialog button')].map(b => b.getBoundingClientRect());
+        const buttons = [...document.querySelectorAll('#smart-overlay .smart-dialog button')].map(b => b.getBoundingClientRect());
         return { fits: box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, minButton: Math.round(Math.min(...buttons.map(b => Math.min(b.height, b.width)))) };
       });
       check(`layout ${width} ${lang} ${theme}: the prompt fits, buttons at least 44 px`, d.fits && d.minButton >= 44, JSON.stringify(d));

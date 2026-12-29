@@ -1,6 +1,6 @@
 # Architecture
 
-How the Task Manager is built. The app is plain HTML, CSS and JavaScript with no build step and no framework. A small Cloudflare Worker sits beside it for the optional AI features and for sync.
+How Awwal (أول بأول) is built. The repository, the web address and the stored data keep the old name, Task Manager, so nobody loses anything. The app is plain HTML, CSS and JavaScript with no build step and no framework. A small Cloudflare Worker sits beside it for the optional AI features and for sync.
 
 Contents: [Overview](#overview), [Files](#files), [Data model](#data-model), [Worker](#cloudflare-worker), [Sync and encryption](#sync-and-encryption), [Offline and PWA](#offline-and-pwa), [Smart search](#smart-search), [Testing](#testing).
 
@@ -53,6 +53,9 @@ Everything is in the repository root, so the site works from any sub-path such a
 | --- | --- |
 | `index.html` | The page: header, quick add bar, list, add and edit dialog, side menu. Loads `app.js` and `i18n.js` and registers the service worker. |
 | `app.js` | The core. Loads and saves tasks, renders the list and cards, the add and edit form, quick add parsing, search, filters, sort, repeat rules, checklists, reminders and notifications, themes, backup and restore, keyboard shortcuts, language switching. About 3,700 lines in labelled sections (DATA, RENDER, MODAL, QUICK ADD, SEARCH, FILTER, VIEW, LANGUAGE, GUIDE, INIT). |
+| `boot.js` | Runs before the first paint: the theme, the AI and mic switches, and hiding the page when another site frames it. A plain file so the Content Security Policy needs no inline script. |
+| `privacy.html`, `legal.css`, `legal.js` | The privacy policy page, English and Arabic with a language button. It follows the app's saved language. |
+| `CHANGELOG.md` | What changed in each version. The version number is `APP_VERSION` in `app.js` and is shown in About. |
 | `style.css` | All colours (as tokens for light and dark), layout, components, motion and the live background. |
 | `i18n.js` | English and Arabic strings and the `t()` helper, plurals, Arabic digits and date names. Also loaded by the service worker. |
 | `reminders.js` | Shared by the page and the service worker: when a reminder is due, its notification text and actions, date formatting, the copy of reminder data in IndexedDB, and the `/push` calls. |
@@ -231,19 +234,22 @@ Counted by one Durable Object (`Guard`). The numbers are in `worker/wrangler.tom
 
 | Limit | Value |
 | --- | --- |
-| Claude routes, per IP | 20 requests a minute |
+| Claude routes, per IP | 20 requests a minute, and `DAILY_PER_IP` (40) a day |
 | Claude routes, everyone together | 300 requests a day (UTC) |
 | `/transcribe`, everyone together | 300 recordings a day, counted apart so voice never uses up Claude's |
+| `/transcribe`, per IP | `TRANSCRIBE_PER_IP` (20) recordings a day |
 | Sync, per IP | 60 requests a minute |
 | Sync, everyone together | 20,000 requests a day, and 20,000 task rows written a day |
 | Push, per IP | 30 requests a minute |
 | Push, everyone together | 20,000 requests a day |
 
+Each IP's daily share is kept in the Guard under `ip:<counter>:<day>:<ip>`, so one person cannot use up the daily cap for everyone. Only requests that pass every check create a key, so there are never more keys than the daily cap, and the first request of a new day deletes the old ones. Past its share an IP gets `ip_daily_limit` (429), which the app words as "you have used your share" (everyone's cap stays `daily_limit`).
+
 An IPv4 address is counted as it is. An IPv6 address is counted by its first 64 bits, which one person usually holds whole. Going over a limit returns `429` with `retryAfter`.
 
 ### Errors
 
-Errors are short codes with an HTTP status, such as `origin` (403), `content_type` (415), `too_large` (413), `bad_request` (400), `rate_limited` and `daily_limit` (429), `not_configured` (503), `bad_answer`, `upstream` (502) and `timeout` (504). `/sync` adds `unknown` (404) and `space_full` (413). `/push` adds `bad_endpoint` (400), `too_many` (413), `unknown` (404) and `full` (503). The app turns them into a plain message and the feature fails quietly, so the rest of the app is unaffected.
+Errors are short codes with an HTTP status, such as `origin` (403), `content_type` (415), `too_large` (413), `bad_request` (400), `rate_limited`, `ip_daily_limit` and `daily_limit` (429), `not_configured` (503), `bad_answer`, `upstream` (502) and `timeout` (504). `/sync` adds `unknown` (404) and `space_full` (413). `/push` adds `bad_endpoint` (400), `too_many` (413), `unknown` (404) and `full` (503). The app turns them into a plain message and the feature fails quietly, so the rest of the app is unaffected.
 
 ### Secrets and logs
 
@@ -335,6 +341,9 @@ The steps of one sync on a device:
 ## Offline and PWA
 
 The app is installable (`manifest.webmanifest`, `display: standalone`, relative `start_url` and `scope`) and works with no network.
+
+- **Manifest.** `id` is `./` and must stay so: it resolves to the site's origin and is the identity of every existing install, so changing it would make browsers treat the app as a new one. It also has `categories`, two shortcuts (`?shortcut=new` opens the form, `?shortcut=calendar` the month view, handled by `openShortcut()` in `app.js`), screenshots for desktop and phone (`screenshots/`, made by `tests/store-shots.mjs`) and separate maskable icons (`icon-maskable-*.png`: the picture sits inside the central 80% circle).
+- **Content Security Policy.** A `<meta>` tag in `index.html` and `privacy.html` (GitHub Pages cannot send headers): `default-src 'none'`, scripts, styles, fonts, images and workers only from the site, `connect-src` only the site and the Worker, no inline script and no `eval`. Style *attributes* stay allowed (`style-src-attr`) because the calendar and charts position things with them. The smart search worker is not covered by the page's policy (a worker takes its own, from its response), so it can fetch the model. A violation shows as a console error, which every suite fails on. Framing cannot be forbidden without headers, so `boot.js` hides the page when it is framed.
 
 - **Reminders.** The service worker also shows reminders when a push arrives (see Reminders while the app is closed).
 - **Precache.** On install the service worker (`sw.js`) caches the whole app shell listed in `APP_SHELL`: the page, scripts, styles, icons, fonts and the local Lucide copy. Files that load on demand, like `calendar.js` and `sync.js`, are in the list too, so they work offline.

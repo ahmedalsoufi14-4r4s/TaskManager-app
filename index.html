@@ -3,38 +3,36 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A task manager with labels, priorities, deadlines and reminders." />
+    <!-- Content Security Policy. GitHub Pages cannot send headers, so it is a meta tag:
+         scripts, workers, fonts and images only from this site, and the only
+         other address the page may call is the AI/sync/push Worker. Style
+         attributes stay allowed (the calendar and charts position things with
+         them); style sheets and <style> blocks must come from this site. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://task-manager-ai.ahmedalsoufi14.workers.dev; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+    <meta name="description" content="Awwal: Tasks & Reminders. Stay on top of it, one task at a time. Labels, priorities, deadlines and reminders, in English and Arabic." />
     <!-- Browser bar colour per theme: the main purple of the header band -->
     <meta name="theme-color" content="#2e1f6b" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#3a2a85" media="(prefers-color-scheme: dark)" />
-    <title>Task Manager</title>
+    <title>Awwal: Tasks &amp; Reminders</title>
     <!-- Link preview (WhatsApp, social apps): full URLs, 1200x630 image -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Task Manager" />
-    <meta property="og:title" content="Task Manager" />
-    <meta property="og:description" content="Add tasks in plain words, get reminders and keep track of your day. Works offline, in English and Arabic." />
+    <meta property="og:site_name" content="Awwal" />
+    <meta property="og:title" content="Awwal: Tasks &amp; Reminders" />
+    <meta property="og:description" content="Stay on top of it, one task at a time. Add tasks in plain words, get reminders and keep track of your day. Works offline, in English and Arabic." />
     <meta property="og:url" content="https://ahmedalsoufi14-4r4s.github.io/TaskManager-app/" />
     <meta property="og:image" content="https://ahmedalsoufi14-4r4s.github.io/TaskManager-app/icons/og-image.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Task Manager: a task list with a purple header band and a yellow progress bar" />
+    <meta property="og:image:alt" content="Awwal: a task list with a purple header band and a yellow progress bar" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Task Manager" />
-    <meta name="twitter:description" content="Add tasks in plain words, get reminders and keep track of your day. Works offline, in English and Arabic." />
+    <meta name="twitter:title" content="Awwal: Tasks &amp; Reminders" />
+    <meta name="twitter:description" content="Stay on top of it, one task at a time. Add tasks in plain words, get reminders and keep track of your day. Works offline, in English and Arabic." />
     <meta name="twitter:image" content="https://ahmedalsoufi14-4r4s.github.io/TaskManager-app/icons/og-image.png" />
-    <meta name="twitter:image:alt" content="Task Manager: a task list with a purple header band and a yellow progress bar" />
-    <!-- Theme before the first paint, so dark mode never flashes light -->
-    <script>
-      try { var savedTheme = localStorage.getItem('theme'); } catch (e) {}
-      document.documentElement.dataset.theme = savedTheme === 'light' || savedTheme === 'dark'
-        ? savedTheme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      // AI features' plan button and mic show from the first paint, so
-      // they never push the list down; the mic only where the browser can
-      // listen or record (ai.js)
-      try { if (localStorage.getItem('ai') === 'on') document.documentElement.classList.add('ai-on'); } catch (e) {}
-      if (window.SpeechRecognition || window.webkitSpeechRecognition || (window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) document.documentElement.classList.add('speech');
-    </script>
+    <meta name="twitter:image:alt" content="Awwal: a task list with a purple header band and a yellow progress bar" />
+    <!-- Theme (and the AI and mic switches) before the first paint, so dark mode never flashes light -->
+    <script src="boot.js"></script>
+    <link rel="expect" href="#first-paint" blocking="render" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/png" href="icons/icon-192.png" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
@@ -95,11 +93,12 @@
           <span class="stats-icon" aria-hidden="true"><i data-lucide="target"></i></span>
           <span class="stats-text" id="stats-text"></span>
           <span class="stats-percent" id="stats-percent" aria-hidden="true"></span>
-          <i class="stats-arrow" data-lucide="chevron-right" aria-hidden="true"></i>
         </div>
         <div class="progress" id="progress" role="progressbar" data-i18n-aria-label="stats.label" aria-valuemin="0" aria-valuemax="100">
           <div class="progress-bar" id="progress-bar"></div>
         </div>
+        <!-- Says the card opens Statistics (the button below covers it) -->
+        <span class="stats-link" aria-hidden="true"><span data-i18n="stats.see"></span><i class="stats-arrow" data-lucide="chevron-right"></i></span>
         <!-- Covers the card: opens the Statistics page -->
         <button type="button" class="stats-open" id="btn-stats-card" data-i18n-title="stats.open" data-i18n-aria-label="stats.open"></button>
       </div>
@@ -137,6 +136,7 @@
         <button type="button" class="quick-more" id="btn-quick-more" aria-haspopup="dialog" data-i18n-title="quickAdd.moreTitle">
           <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
           <span class="quick-more-text" data-i18n="quickAdd.more"></span>
+          <span class="quick-more-short" aria-hidden="true" data-i18n="quickAdd.moreShort"></span>
         </button>
         <span class="sr-only" id="ai-quick-status" role="status"></span>
       </div>
@@ -273,6 +273,8 @@
           <p class="empty-examples-title" id="empty-examples-title" data-i18n="empty.examples"></p>
           <div class="empty-example-list" role="group" aria-labelledby="empty-examples-title"></div>
         </div>
+        <!-- A way back to Help after the welcome card is gone -->
+        <button type="button" class="btn-secondary empty-help" id="btn-empty-help"><i data-lucide="circle-help" aria-hidden="true"></i><span data-i18n="empty.help"></span></button>
       </div>
 
     </main>
@@ -494,6 +496,15 @@
           </div>
         </div>
 
+        <!-- Closing a form with unsaved changes: keep editing or discard -->
+        <div class="repeat-ask" id="discard-ask" role="group" aria-labelledby="discard-ask-text" hidden>
+          <p class="repeat-ask-text" id="discard-ask-text"><i data-lucide="circle-alert" aria-hidden="true"></i><span data-i18n="modal.discardAsk"></span></p>
+          <div class="repeat-ask-buttons">
+            <button type="button" class="btn-secondary" id="btn-discard" data-i18n="modal.discard"></button>
+            <button type="button" class="btn-main" id="btn-keep-editing" data-i18n="modal.keepEditing"></button>
+          </div>
+        </div>
+
         <div class="modal-footer">
           <button class="btn-secondary" id="btn-cancel" data-i18n="modal.cancel"></button>
           <button class="btn-primary shine" id="btn-save" data-i18n="modal.save"></button>
@@ -667,7 +678,7 @@
           <button class="btn-secondary full-width" id="btn-export" data-i18n="menu.exportReport"></button>
           <button class="btn-secondary full-width" id="btn-backup" data-i18n="menu.backup"></button>
           <button class="btn-main full-width" id="btn-restore" data-i18n="menu.restore"></button>
-          <input type="file" id="restore-file-input" accept=".json" style="display:none" />
+          <input type="file" id="restore-file-input" accept=".json" hidden />
           <!-- A gentle toast once a week while there are tasks to back up -->
           <div class="pref-row">
             <div class="pref-text">
@@ -748,6 +759,67 @@
           </button>
         </section>
 
+        <!-- ABOUT: version, what's new, the privacy policy page -->
+        <section class="aside-section">
+          <h3 class="aside-section-title" data-i18n="menu.aboutTitle"></h3>
+          <button type="button" class="menu-row" id="btn-about" aria-haspopup="dialog">
+            <span class="menu-row-icon" aria-hidden="true"><i data-lucide="info"></i></span>
+            <span class="pref-text">
+              <span class="pref-label" data-i18n="menu.about"></span>
+              <span class="pref-hint" data-i18n="menu.aboutHint"></span>
+            </span>
+            <i class="menu-row-arrow" data-lucide="chevron-right" aria-hidden="true"></i>
+          </button>
+          <a class="menu-row" id="link-privacy" href="privacy.html" target="_blank" rel="noopener">
+            <span class="menu-row-icon" aria-hidden="true"><i data-lucide="shield-check"></i></span>
+            <span class="pref-text">
+              <span class="pref-label" data-i18n="menu.privacyPolicy"></span>
+              <span class="pref-hint" data-i18n="menu.privacyPolicyHint"></span>
+            </span>
+            <i class="menu-row-arrow" data-lucide="external-link" aria-hidden="true"></i>
+          </a>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ABOUT DIALOG: version 1.0.0 (APP_VERSION in app.js), what is new, privacy, problems -->
+    <div class="modal-overlay smart-overlay about-overlay" id="about-overlay">
+      <div class="modal smart-dialog about-dialog" role="dialog" aria-modal="true" aria-labelledby="about-title">
+
+        <div class="modal-header">
+          <h2 class="modal-title" id="about-title" data-i18n="about.title"></h2>
+          <button class="icon-btn" id="btn-close-about" data-i18n-title="modal.close" data-i18n-aria-label="modal.close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <div class="about-head">
+          <img class="about-icon" src="icons/icon-192.png" alt="" width="56" height="56" />
+          <div>
+            <p class="about-name" data-i18n="app.title"></p>
+            <p class="about-version" id="about-version"></p>
+            <p class="about-tagline" data-i18n="app.tagline"></p>
+          </div>
+        </div>
+
+        <h3 class="about-sub" data-i18n="about.newTitle"></h3>
+        <ul class="smart-facts about-new">
+          <li><i data-lucide="sparkles" aria-hidden="true"></i><span data-i18n="about.new1"></span></li>
+          <li><i data-lucide="bell" aria-hidden="true"></i><span data-i18n="about.new2"></span></li>
+          <li><i data-lucide="refresh-cw" aria-hidden="true"></i><span data-i18n="about.new3"></span></li>
+          <li><i data-lucide="shield-check" aria-hidden="true"></i><span data-i18n="about.new4"></span></li>
+        </ul>
+
+        <div class="about-links">
+          <a class="btn-secondary about-link" href="privacy.html" target="_blank" rel="noopener"><i data-lucide="shield-check" aria-hidden="true"></i><span data-i18n="about.privacy"></span></a>
+          <a class="btn-secondary about-link" href="https://github.com/ahmedalsoufi14-4r4s/TaskManager-app/issues/new" target="_blank" rel="noopener"><i data-lucide="bug" aria-hidden="true"></i><span data-i18n="about.report"></span></a>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn-main" id="btn-about-done" data-i18n="about.done"></button>
+        </div>
+
       </div>
     </div>
 
@@ -789,18 +861,6 @@
           </label>
         </div>
 
-        <!-- One tap turns AI features on (or off again), with what it sends -->
-        <div class="pref-row welcome-samples welcome-ai">
-          <div class="pref-text">
-            <label class="pref-label" for="welcome-ai" data-i18n="welcome.ai"></label>
-            <span class="pref-hint" id="welcome-ai-hint" data-i18n="menu.aiHint"></span>
-          </div>
-          <label class="toggle">
-            <input type="checkbox" id="welcome-ai" aria-describedby="welcome-ai-hint" />
-            <span class="toggle-slider"></span>
-          </label>
-        </div>
-
         <div class="modal-footer">
           <button class="btn-secondary" id="btn-welcome-skip" data-i18n="welcome.skip"></button>
           <button class="btn-main" id="btn-welcome-start" data-i18n="welcome.basics"></button>
@@ -833,5 +893,7 @@
     <script src="reminders.js"></script>
     <script src="app.js"></script>
     <script src="tips.js"></script>
+    <!-- The first paint waits for this point: the scripts have filled in the language by then -->
+    <span id="first-paint" hidden></span>
   </body>
 </html>

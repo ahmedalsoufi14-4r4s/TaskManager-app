@@ -25,7 +25,7 @@ const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 const clip = (text, max) => Array.from(text).slice(0, max).join('');
 
 // POST to the Worker: { data }, or { error } that is offline,
-// rate_limited, daily_limit or failed
+// rate_limited, daily_limit, ip_daily_limit (this device's own share) or failed
 async function aiRequest(path, body, timeout) {
   if (!navigator.onLine) return { error: 'offline' };
   const controller = new AbortController();
@@ -39,7 +39,7 @@ async function aiRequest(path, body, timeout) {
     });
     const data = await res.json().catch(() => null);
     if (res.ok && data) return { data };
-    return { error: data && ['rate_limited', 'daily_limit'].includes(data.error) ? data.error : 'failed' };
+    return { error: data && ['rate_limited', 'daily_limit', 'ip_daily_limit'].includes(data.error) ? data.error : 'failed' };
   } catch {
     return { error: navigator.onLine ? 'failed' : 'offline' };
   } finally {
@@ -47,7 +47,7 @@ async function aiRequest(path, body, timeout) {
   }
 }
 
-const ERROR_KEYS = { offline: 'ai.offline', rate_limited: 'ai.rateLimited', daily_limit: 'ai.dailyLimit', failed: 'ai.failed' };
+const ERROR_KEYS = { offline: 'ai.offline', rate_limited: 'ai.rateLimited', daily_limit: 'ai.dailyLimit', ip_daily_limit: 'ai.ipDailyLimit', failed: 'ai.failed' };
 
 // Briefly rings the fields an answer filled in
 function flashFields(fields) {
@@ -83,7 +83,7 @@ aiNote.hidden = true;
 aiNote.innerHTML = '<i data-lucide="wand-sparkles" aria-hidden="true"></i><span></span>';
 modalOverlay.querySelector('.modal-body').prepend(aiNote);
 
-const NOTE_KEYS = { offline: 'ai.noteOffline', rate_limited: 'ai.noteBusy', daily_limit: 'ai.noteDaily', failed: 'ai.noteFailed' };
+const NOTE_KEYS = { offline: 'ai.noteOffline', rate_limited: 'ai.noteBusy', daily_limit: 'ai.noteDaily', ip_daily_limit: 'ai.noteIpDaily', failed: 'ai.noteFailed' };
 
 function parseRequest(text) {
   return aiRequest('/parse', {
@@ -268,7 +268,7 @@ const MIC_ERRORS = {
   'audio-capture': 'ai.micMissing', NotFoundError: 'ai.micMissing', OverconstrainedError: 'ai.micMissing',
   NotReadableError: 'ai.micInUse',
   'no-speech': 'ai.micNothing', 'no-audio': 'ai.micNothing',
-  offline: 'ai.micOffline', rate_limited: 'ai.micBusy', daily_limit: 'ai.micDaily',
+  offline: 'ai.micOffline', rate_limited: 'ai.micBusy', daily_limit: 'ai.micDaily', ip_daily_limit: 'ai.micIpDaily',
   too_long: 'ai.micTooLong', too_large: 'ai.micTooLong',
 };
 

@@ -113,6 +113,7 @@ async function save(page) {
   await page.click('#btn-save');
   await page.waitForFunction(() => !document.getElementById('modal-overlay').classList.contains('active'));
 }
+// Escape; a form with typed changes asks first, lib.mjs answers Discard
 const closeForm = async page => {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.getElementById('modal-overlay').classList.contains('active'));
@@ -896,7 +897,7 @@ async function runOne(name) {
     if (VERBOSE) console.log(list.at(-1).line);
   };
   const t0 = Date.now();
-  try { await SCENARIOS[name](ck); } catch (e) { list.push({ ok: false, line: `FAIL  ${name}: crashed after ${list.length} checks -> ${String(e.message).split('\n')[0].slice(0, 300)}` }); }
+  try { await SCENARIOS[name](ck); } catch (e) { list.push({ ok: false, line: `FAIL  ${name}: crashed after ${list.length} checks -> ${String(e.message).split('\n').filter(l => l.trim()).slice(0, 14).join(' | ').slice(0, 900)}` }); }
   out[name] = { list, secs: (Date.now() - t0) / 1000 };
 }
 const queue = [...names];

@@ -163,6 +163,8 @@ if (STEPS.includes('keys')) {
   check('Enter on select does not save', (await active('#modal-overlay')) && (await taskCount()) === before);
   await page.focus('#btn-cancel');
   await page.keyboard.press('Enter');
+  // Typed text: Cancel asks first
+  if (await page.isVisible('#discard-ask')) await page.click('#btn-discard');
   check('Enter on Cancel button cancels', !(await active('#modal-overlay')) && (await taskCount()) === before);
 
   await page.keyboard.press('n');
