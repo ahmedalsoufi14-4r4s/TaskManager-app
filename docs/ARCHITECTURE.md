@@ -41,7 +41,7 @@ flowchart LR
 
 Three ideas shape the design:
 
-- **Local first.** The task list is always read from and written to `localStorage`. Features that need a server (AI, sync) are off until the person turns them on, and the app works the same without them.
+- **Local first.** The task list is always read from and written to `localStorage`. Features that need a server (AI, sync, reminders while the app is closed) are off until the person turns them on, and the app works the same without them.
 - **Load on demand.** The main page needs `app.js`, `style.css` and `i18n.js`. The Statistics page, calendar views, sync, AI, the tour and smart search are separate files that load the first time they are needed.
 - **Stored data never changes format.** New features add optional fields. Older tasks and old backups keep working as they are.
 
@@ -54,7 +54,8 @@ Everything is in the repository root, so the site works from any sub-path such a
 | `index.html` | The page: header, quick add bar, list, add and edit dialog, side menu. Loads `app.js` and `i18n.js` and registers the service worker. |
 | `app.js` | The core. Loads and saves tasks, renders the list and cards, the add and edit form, quick add parsing, search, filters, sort, repeat rules, checklists, reminders and notifications, themes, backup and restore, keyboard shortcuts, language switching. About 3,700 lines in labelled sections (DATA, RENDER, MODAL, QUICK ADD, SEARCH, FILTER, VIEW, LANGUAGE, GUIDE, INIT). |
 | `style.css` | All colours (as tokens for light and dark), layout, components, motion and the live background. |
-| `i18n.js` | English and Arabic strings and the `t()` helper, plurals, Arabic digits and date names. |
+| `i18n.js` | English and Arabic strings and the `t()` helper, plurals, Arabic digits and date names. Also loaded by the service worker. |
+| `reminders.js` | Shared by the page and the service worker: when a reminder is due, its notification text and actions, date formatting, the copy of reminder data in IndexedDB, and the `/push` calls. |
 | `calendar.js`, `calendar.css` | Week and Month views, drag and drop, keyboard moves. Loaded when Week or Month is first opened. |
 | `stats.js`, `stats.css` | The Statistics page with inline SVG charts. Loaded when it is first opened. |
 | `sync.js`, `sync.css`, `qr.js` | Sync between devices: sync code, key derivation, encryption, merging, the sync dialog and the QR code made on the device. Loaded when sync is on or the menu row is opened. |
@@ -62,7 +63,7 @@ Everything is in the repository root, so the site works from any sub-path such a
 | `semantic.js`, `semantic-worker.js` | Optional smart search. The page file handles the prompt, scoring and storage. The worker file runs the model off the main thread. |
 | `tips.js` | One tooltip for the whole app: a rule table (selector to tip id), hover, keyboard focus, long press on phones and Help mode. The texts are `tip.*` in `i18n.js`. |
 | `tour.js`, `tour.css` | The welcome tour and the Help and tips dialog. |
-| `sw.js` | The service worker: precaches the app shell and serves it offline. |
+| `sw.js` | The service worker: precaches the app shell and serves it offline. Shows reminders when a push arrives, and handles a click, Complete and Snooze on a notification. |
 | `manifest.webmanifest`, `icons/` | PWA manifest and icons, plus the link preview image. |
 | `fonts/` | Inter (Latin) and Cairo (Arabic), self-hosted. |
 | `lib/` | Lucide icons and the Transformers.js runtime, both local copies. |
@@ -76,8 +77,10 @@ Inside the Worker:
 | `worker/src/routes.js` | The three Claude routes: instructions, JSON schemas, request checks and answer cleaning. |
 | `worker/src/transcribe.js` | Voice recordings to text with Whisper on Workers AI. |
 | `worker/src/sync.js` | Request checks and the D1 queries for sync. |
+| `worker/src/push.js` | Request checks and D1 queries for push schedules, and the cron run that sends the pushes (VAPID). |
 | `worker/src/guard.js` | A Durable Object that counts requests for the rate limits and daily caps. |
 | `worker/migrations/0001_sync.sql` | The D1 tables for sync. |
+| `worker/migrations/0002_push.sql` | The D1 table for push schedules. |
 
 ## Data model
 
@@ -86,11 +89,13 @@ Inside the Worker:
 | Store | Key or name | Holds |
 | --- | --- | --- |
 | `localStorage` | `tasks` | One JSON array with every task. This is the data that must never change format. |
-| `localStorage` | `theme`, `lang`, `sort`, `view`, `defaultReminder`, `notifications`, `ai`, `smartSearch`, `tour`, `backupReminder`, `backupCheck`, `statsSince`, `notifiedIds`, `aiSuggest` | Settings and small caches. They stay on each device. |
+| `localStorage` | `theme`, `lang`, `sort`, `view`, `defaultReminder`, `notifications`, `push`, `ai`, `smartSearch`, `tour`, `backupReminder`, `backupCheck`, `statsSince`, `notifiedIds`, `aiSuggest` | Settings and small caches. They stay on each device. `push` is whether reminders come while the app is closed, or why not. |
 | `localStorage` | `syncCode`, `syncRev`, `syncKnown`, `syncDeleted`, `syncLast`, `syncOffset` | Sync state, only present when sync is on. |
 | IndexedDB | `task-manager-smart-search` | Vectors for each task (`tasks`) and for everyday background tasks (`background`). |
+| IndexedDB | `task-manager-reminders` | What the service worker needs for reminders: open tasks with a reminder (ID, name, deadline, minutes), the language, reminders already shown, snoozes, tasks completed from a notification, and this device's push ID and token. Only while notifications are on. |
 | Cache Storage | `task-manager-vNN`, `task-manager-smart-search`, `transformers-cache` | The app shell, the smart search runtime and the model files. |
 | D1 (server) | `spaces`, `items` | Encrypted copies for sync only. |
+| D1 (server) | `push_devices` | Per device: a random ID, a hash of its token, the push address and the reminder times. No task text. |
 
 ### A task
 
@@ -214,6 +219,9 @@ Every request goes through the same checks, in this order: origin, method (POST,
 | `POST /transcribe` | Turns a short recording into text with Whisper (`whisper-large-v3-turbo`) on Workers AI. | Body up to 640 KB, up to 35 seconds. Text is cut to 300 characters. | `text`, or `too_long`. |
 | `POST /sync/pull` | Returns the encrypted items that changed after a revision. | Body up to 512 KB. | `rev`, `now` and a list of `{ k, d, gone }`. |
 | `POST /sync/push` | Stores encrypted items. | Body up to 512 KB, up to 500 items, each item up to 24,000 characters, a space up to 3,000,000 bytes and 5,000 items. | `rev`, `prev` and `now`. |
+| `POST /push/subscribe` | Registers a browser's push address (only Google, Mozilla, Microsoft and Apple push services). | Body up to 4 KB, address up to 1,024 characters, 5,000 devices in all. | A random `device` ID and a secret `token`. |
+| `POST /push/schedule` | Replaces a device's reminder times. | Body up to 4 KB, the device's token, up to 100 times, each a whole minute from a day ago to 400 days ahead. | `ok` and `count`. |
+| `POST /push/unsubscribe` | Deletes a device and its times. | The device's token. | `ok`. |
 
 The three Claude routes use Claude Haiku with structured JSON output (a JSON schema per route). The instructions live on the server. Every answer is checked and cleaned before it is passed on, so a bad answer becomes a short error code and not broken data.
 
@@ -228,16 +236,33 @@ Counted by one Durable Object (`Guard`). The numbers are in `worker/wrangler.tom
 | `/transcribe`, everyone together | 300 recordings a day, counted apart so voice never uses up Claude's |
 | Sync, per IP | 60 requests a minute |
 | Sync, everyone together | 20,000 requests a day, and 20,000 task rows written a day |
+| Push, per IP | 30 requests a minute |
+| Push, everyone together | 20,000 requests a day |
 
 An IPv4 address is counted as it is. An IPv6 address is counted by its first 64 bits, which one person usually holds whole. Going over a limit returns `429` with `retryAfter`.
 
 ### Errors
 
-Errors are short codes with an HTTP status, such as `origin` (403), `content_type` (415), `too_large` (413), `bad_request` (400), `rate_limited` and `daily_limit` (429), `not_configured` (503), `bad_answer`, `upstream` (502) and `timeout` (504). `/sync` adds `unknown` (404) and `space_full` (413). The app turns them into a plain message and the feature fails quietly, so the rest of the app is unaffected.
+Errors are short codes with an HTTP status, such as `origin` (403), `content_type` (415), `too_large` (413), `bad_request` (400), `rate_limited` and `daily_limit` (429), `not_configured` (503), `bad_answer`, `upstream` (502) and `timeout` (504). `/sync` adds `unknown` (404) and `space_full` (413). `/push` adds `bad_endpoint` (400), `too_many` (413), `unknown` (404) and `full` (503). The app turns them into a plain message and the feature fails quietly, so the rest of the app is unaffected.
 
 ### Secrets and logs
 
-The Claude key is the `ANTHROPIC_API_KEY` secret, set in the Cloudflare dashboard and never stored in the repository. The log holds the route, token counts and error types, never task text.
+The Claude key is the `ANTHROPIC_API_KEY` secret, set in the Cloudflare dashboard and never stored in the repository. The VAPID private key for push is the `VAPID_PRIVATE_JWK` secret, made once and piped straight into `wrangler secret put` (never printed or saved); its public key is `VAPID_PUBLIC_KEY` in `wrangler.toml` and in `reminders.js`. The log holds the route, token counts and error types, never task text. The cron logs counts only.
+
+## Reminders while the app is closed
+
+With notifications on, reminders also come while the app is closed, through Web Push. The server learns when reminders are due, never what they are about.
+
+1. **Turning on.** Turning notifications on asks for permission, subscribes the browser to push with the VAPID public key, and sends the push address to `/push/subscribe`. The answer is a random device ID and a secret token; the server keeps only a SHA-256 hash of the token, so nobody else can change or delete this device's schedule.
+2. **The copy on the device.** A service worker can't read `localStorage`, so the page keeps a copy in IndexedDB (`task-manager-reminders`): open tasks with a reminder (ID, name, deadline, minutes) and the language. It is rewritten a second after every save (edits, completing, deleting, sync, restore) and on a language change.
+3. **The schedule.** From that copy the page works out every reminder still to come that hasn't been shown, as whole minutes rounded up, the soonest 100, and sends them to `/push/schedule` when they changed. The service worker does the same after a snooze or Complete.
+4. **The cron run.** Every minute the Worker picks up to 40 devices with a time due, soonest first, and sends each an empty push (no payload, `TTL` one hour, `Urgency: high`, `Topic: reminders`). The rest are carried to the next minute. A VAPID token is signed once per push service and reused for 12 hours. Sent times are removed. A `404` or `410` deletes the device. A busy push service (`429`, `5xx` or no answer) is tried again each minute for an hour, then the time is dropped. Devices whose schedule nobody updated for 60 days are deleted once an hour. A run takes about 1 ms of CPU, well inside the free plan's 10 ms.
+5. **The push.** The service worker wakes up, takes the due reminders from the copy, marks them shown in the same IndexedDB transaction, and shows them with the same text as the page (`i18n.js` and `reminders.js` are loaded in the service worker) in the app's language.
+6. **Never twice.** The page and the service worker share one "already notified" list in IndexedDB (the page also keeps it in `notifiedIds`) and use the task's ID as the notification tag, so a second one for the same task replaces the first.
+7. **Actions.** A click opens the app on the task (a message to an open app, or `#task=ID` for a new window). Complete is applied when the app next opens, as of when it was pressed, and its reminder leaves the schedule at once. Snooze brings it back in 10 minutes, also from the server.
+8. **Turning off** deletes the device on the server (tried again on the next start if the server can't be reached), ends the push subscription and removes the copy on the device.
+
+Where push isn't available the app keeps reminding while it is open and the menu says why: iPhone and iPad need the app added to the Home Screen, Brave needs "Use Google services for push messaging", some browsers have no push, and a server that can't be reached is tried again on the next start.
 
 ## Sync and encryption
 
@@ -311,6 +336,7 @@ The steps of one sync on a device:
 
 The app is installable (`manifest.webmanifest`, `display: standalone`, relative `start_url` and `scope`) and works with no network.
 
+- **Reminders.** The service worker also shows reminders when a push arrives (see Reminders while the app is closed).
 - **Precache.** On install the service worker (`sw.js`) caches the whole app shell listed in `APP_SHELL`: the page, scripts, styles, icons, fonts and the local Lucide copy. Files that load on demand, like `calendar.js` and `sync.js`, are in the list too, so they work offline.
 - **Network first.** For the app's own files, the service worker asks the network first and falls back to the cache. A new deployment shows up straight away, and the cache keeps the app working offline. A navigation with no network and no match gets the cached page.
 - **Other sites.** Requests to other origins are left to the browser. The Worker calls are never cached.
@@ -338,6 +364,7 @@ The test suites are Playwright scripts (`playwright-core` with Chrome) in [tests
 - **Behaviour, not numbers.** Tests check what the app does, not exact counts, pixel positions, cache versions or fixed waits. A helper waits until the page has stopped moving before checking.
 - **Fake clock.** Tests that depend on dates run on Playwright's fake clock, so they give the same result on any day.
 - **Stand-in model.** Smart search runs a small stand-in worker in normal runs. The real 138 MB download is its own run (`node run.mjs real-model`), used only when the model, its worker or its caching changed.
+- **Push.** `test20` runs the Worker and D1 locally next to a stand-in push service that records every push, starts cron runs at chosen times, mocks the browser's push subscription, and delivers pushes to the service worker through DevTools. It also measures the cron run's CPU time.
 - **Worker checks.** The Worker has unit-style checks for its request validation, plus evals against the real Claude API, run only for the phrases a change affects.
 - **Looks.** Checks cover colour tokens, contrast (WCAG AA), tap target sizes, focus states, motion with reduced motion on, and layout in English and Arabic on phone and desktop widths.
 - **Performance.** Lighthouse runs only when a change could affect load speed.

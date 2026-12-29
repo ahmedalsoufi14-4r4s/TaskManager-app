@@ -26,7 +26,7 @@ const items = (...list) => list.map(x => typeof x === 'string' ? { text: x, done
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 
 // Opens a context on the fake clock with the given stored data
-async function open({ seed = [], lang = 'en', theme = 'light', store = {}, viewport = { width: 1280, height: 900 }, mobile = false, clock = 'fixed', permission = null, route = null } = {}) {
+async function open({ seed = [], lang = 'en', theme = 'light', store = {}, viewport = { width: 1280, height: 900 }, mobile = false, clock = 'fixed', permission = null, route = null, push = null } = {}) {
   const context = await browser.newContext({
     viewport, isMobile: mobile, hasTouch: mobile, locale: 'en-GB', timezoneId: 'Asia/Riyadh', acceptDownloads: true,
   });
@@ -43,6 +43,17 @@ async function open({ seed = [], lang = 'en', theme = 'light', store = {}, viewp
     localStorage.setItem('backupCheck', String(Date.now()));
     Object.entries(store).forEach(([k, v]) => localStorage.setItem(k, v));
   }, [seed, lang, theme, store]);
+  // Real notification permission and a mocked push subscription (push:
+  // 'mock'), or no push in the browser (push: 'none')
+  if (push) {
+    await context.grantPermissions(['notifications'], { origin: new URL(BASE).origin });
+    await context.addInitScript(mode => {
+      if (mode === 'none') { delete window.PushManager; return; }
+      const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/smoke', unsubscribe: async () => { window.__unsubscribed = true; return true; } };
+      PushManager.prototype.subscribe = async () => { localStorage.setItem('__sub', '1'); return sub; };
+      PushManager.prototype.getSubscription = async () => localStorage.getItem('__sub') ? sub : null;
+    }, push);
+  }
   if (permission) {
     // Notifications shown are kept in window.__shown
     await context.addInitScript(permission => {
@@ -483,6 +494,31 @@ scenario('reminders', async ck => {
   ck('a task with no date stores no reminder', open_.reminder === null || open_.reminder === undefined, JSON.stringify(open_));
   ck('no console errors', errors.length === 0, errors.join(' | '));
   await context.close();
+});
+
+// ── Reminders while the app is closed (Web Push, mocked; test20 has the rest) ──
+scenario('background-reminders', async ck => {
+  const seed = [task('b1', 'Secret dentist', '2027-01-21T12:00', { reminder: 30 })];
+  const answers = { 'push/subscribe': { device: 'a'.repeat(32), token: 'b'.repeat(64) }, 'push/schedule': { ok: true }, 'push/unsubscribe': { ok: true } };
+  const { context, page, errors, calls } = await open({ seed, push: 'mock', route: path => ({ body: answers[path] || {} }) });
+  await page.click('#btn-menu');
+  await page.click('.pref-row:has(#pref-notifications) .toggle');
+  ck('turning on notifications also turns on background reminders', await until(page, () => document.getElementById('notif-hint').textContent.startsWith('Reminders arrive even when the app is closed')));
+  for (let i = 0; i < 40 && !calls.some(c => c.path === 'push/schedule'); i++) await new Promise(r => setTimeout(r, 100));
+  const schedule = calls.find(c => c.path === 'push/schedule');
+  const due = Math.ceil((new Date('2027-01-21T12:00+03:00').getTime() - 30 * 60000) / 60000);
+  ck('the server gets only the reminder time, as a minute', JSON.stringify(schedule?.body?.times) === JSON.stringify([due]) && calls[0].path === 'push/subscribe', JSON.stringify(schedule?.body));
+  ck('no task name ever goes to the server', !JSON.stringify(calls).includes('Secret dentist') && !JSON.stringify(calls).includes('"b1"'));
+  const sw = context.serviceWorkers().find(w => w.url().endsWith('/sw.js'));
+  ck('the service worker has the shared reminder code and text', !!sw && await sw.evaluate(() => typeof showDueReminders === 'function' && typeof reminderNotice === 'function' && t('notify.complete') === 'Complete'));
+  await page.click('.pref-row:has(#pref-notifications) .toggle');
+  ck('turning notifications off deletes the server data', await until(page, () => window.__unsubscribed === true) && calls.some(c => c.path === 'push/unsubscribe'));
+  ck('no console errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+  const none = await open({ push: 'none', store: { notifications: 'true' } });
+  await none.page.click('#btn-menu');
+  ck('without push the menu says reminders only come while the app is open', await until(none.page, () => document.getElementById('notif-hint').textContent === 'This browser can’t get reminders while the app is closed, so they only arrive while it’s open.'));
+  await none.context.close();
 });
 
 // ── Repeat ──

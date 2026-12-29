@@ -38,6 +38,8 @@ function saveTasks(fromSync = false) {
   // smart* calls do nothing until that file has loaded.
   window.smartTasksChanged?.();
   if (!fromSync) window.syncTasksChanged?.();
+  // The service worker's copy for reminders while the app is closed
+  mirrorReminders();
 }
 
 // Sync keeps the newest change of each task, so every change records when
@@ -95,12 +97,7 @@ function defaultReminder() {
   return saved !== null && REMINDER_PRESETS.includes(Number(saved)) ? Number(saved) : DEFAULT_REMINDER;
 }
 
-// Minutes as a count of the largest unit that fits exactly
-function reminderParts(minutes) {
-  if (minutes % 1440 === 0) return { unit: 'day', count: minutes / 1440 };
-  if (minutes % 60 === 0) return { unit: 'hour', count: minutes / 60 };
-  return { unit: 'minute', count: minutes };
-}
+// reminderParts() and leadText() are in reminders.js
 
 // "30 minutes before", "At the deadline" or "No reminder", or the card's
 // shorter "30 min before"
@@ -651,20 +648,8 @@ function offerComplete(task) {
   });
 }
 
-// Dates and times are built from the names in i18n.js, so they look the
-// same whatever the browser's region: "17 Oct 2026, 3:00 PM" or
-// "17 أكتوبر 2026، 3:00 م"
-
-const pad = n => String(n).padStart(2, '0');
-
-// 12-hour clock: 0:05 is "12:05 AM", 12:00 is "12:00 PM"
-function formatClock(hours, minutes) {
-  return t('time.clock', {
-    hours: hours % 12 || 12,
-    minutes: formatDigits(pad(minutes)),
-    period: t(hours < 12 ? 'time.am' : 'time.pm'),
-  });
-}
+// Dates and times: pad(), formatClock() and formatDate() are in
+// reminders.js, shared with the service worker
 
 // "Saturday, 17 October 2026"
 function formatLongDate(d) {
@@ -672,18 +657,6 @@ function formatLongDate(d) {
   return t('date.long', {
     weekday: names.days[d.getDay()], day: d.getDate(),
     month: names.months[d.getMonth()], year: d.getFullYear(),
-  });
-}
-
-function formatDate(datetime) {
-  if (!datetime) return '';
-  const d = new Date(datetime);
-  if (Number.isNaN(d.getTime())) return '';
-  const names = dateNames();
-  return t('date.short', {
-    day: names.padDay ? formatDigits(pad(d.getDate())) : d.getDate(),
-    month: names.monthsShort[d.getMonth()], year: d.getFullYear(),
-    time: formatClock(d.getHours(), d.getMinutes()),
   });
 }
 
@@ -1086,7 +1059,9 @@ function updateReminderNotes(datetime) {
   const state = notificationState();
   reminderOff.hidden = !on || state === 'on';
   if (!reminderOff.hidden) {
-    document.getElementById('reminder-off-text').textContent = t(`reminder.${state}`);
+    // On iPhone and iPad notifications need the app on the Home Screen
+    const ios = state === 'unsupported' && pushBlocker() === 'ios';
+    document.getElementById('reminder-off-text').textContent = t(ios ? 'reminder.ios' : `reminder.${state}`);
     btnReminderOn.hidden = state === 'unsupported';
     btnReminderOn.textContent = t(state === 'blocked' ? 'reminder.howTo' : 'reminder.turnOn');
   }
@@ -2465,11 +2440,12 @@ btnSelectDelete.addEventListener('click', () => {
 // A repeating task stays in history, done and without its repeat, and the
 // next one comes right after it with the repeat. Undo puts each task back
 // as it was and takes the new ones away.
-function completeTasks(ids) {
+// at: when they were completed (from a notification), else now
+function completeTasks(ids, at = new Date()) {
   const set = new Set(ids);
   const before = new Map();
   const added = [];
-  const completedAt = completedStamp();
+  const completedAt = completedStamp(at);
   tasks = tasks.flatMap(task => {
     if (!set.has(task.id) || task.completed) return [task];
     before.set(task.id, task);
@@ -3092,18 +3068,27 @@ function notificationState() {
   return localStorage.getItem('notifications') === 'true' && Notification.permission === 'granted' ? 'on' : 'off';
 }
 
-// Asks for permission and turns notifications on if it is given
+// Asks for permission and turns notifications on if it is given.
+// Reminders while the app is closed come on and go off with them.
 async function turnOnNotifications() {
   const on = await Notification.requestPermission() === 'granted';
   prefNotif.checked = on;
   localStorage.setItem('notifications', on);
-  if (on) checkNotifications();
+  if (on) {
+    await updateNotifyByWorker();
+    checkNotifications();
+    startBackgroundReminders();
+  }
+  showNotifHint();
   return on;
 }
 
 prefNotif.addEventListener('change', () => {
   if (prefNotif.checked) turnOnNotifications();
-  else localStorage.setItem('notifications', false);
+  else {
+    localStorage.setItem('notifications', false);
+    stopBackgroundReminders();
+  }
 });
 
 // AI features
@@ -3134,11 +3119,17 @@ prefAi.addEventListener('change', () => setAi(prefAi.checked));
 // can if the deadline is ahead. Completed and overdue tasks never notify,
 // except that "at the deadline" may still come within a short grace after
 // it, since the task turns overdue at that very moment. Notified ids are
-// kept in localStorage so a reload does not notify again; a new deadline or
-// reminder clears them.
-const AT_DEADLINE_GRACE = 60 * 1000;
+// kept in localStorage so a reload does not notify again, and in IndexedDB
+// (reminders.js), which the service worker shares, so the page and the
+// service worker never both notify; both use the task's ID as the tag. A
+// new deadline or reminder clears them. A snoozed reminder comes back at
+// its snooze time.
 let reminderTimer = null;
 let notifiedIds = new Set(JSON.parse(localStorage.getItem('notifiedIds') || '[]'));
+let snoozedAt = {};
+// Shown through the service worker where notifications are allowed, for
+// Complete and Snooze; else as a plain notification from the page
+let notifyByWorker = false;
 
 function saveNotifiedIds() {
   localStorage.setItem('notifiedIds', JSON.stringify([...notifiedIds]));
@@ -3146,6 +3137,18 @@ function saveNotifiedIds() {
 
 function clearNotified(id) {
   if (notifiedIds.delete(id)) saveNotifiedIds();
+  delete snoozedAt[id];
+  reminderStore(['notified', 'snoozed'], d => {
+    d.notified = d.notified?.filter(x => x !== id);
+    if (d.snoozed) delete d.snoozed[id];
+  });
+}
+
+// What a reminder needs, or null for a task that never reminds
+function reminderItem(task) {
+  const reminder = taskReminder(task);
+  if (!hasDate(task) || reminder === null) return null;
+  return { id: task.id, name: task.name, datetime: task.datetime, reminder };
 }
 
 function checkNotifications() {
@@ -3153,44 +3156,228 @@ function checkNotifications() {
   if (notificationState() !== 'on') return;
 
   const now = Date.now();
-  let changed = false;
+  const shown = [];
   let next = Infinity;
   tasks.forEach(task => {
-    const reminder = taskReminder(task);
-    if (task.completed || task.sample || reminder === null || notifiedIds.has(task.id)) return;
-    const due = new Date(task.datetime).getTime();
-    const until = reminder === 0 ? due + AT_DEADLINE_GRACE : due;
-    if (Number.isNaN(due) || now >= until) return;
-    const from = due - reminder * 60000;
-    if (from > now) {
-      next = Math.min(next, from);
+    if (task.completed || task.sample || notifiedIds.has(task.id)) return;
+    const item = reminderItem(task);
+    const span = item && reminderWindow(item, snoozedAt[task.id]);
+    if (!span || now >= span.until) return;
+    if (span.from > now) {
+      next = Math.min(next, span.from);
       return;
     }
-    const minutes = Math.round((due - now) / 60000);
-    const date = formatDate(task.datetime);
-    new Notification(task.name, {
-      body: minutes < 1 ? t('notify.dueNow', { date }) : t('notify.due', { amount: leadText(minutes), date }),
-      lang: currentLang,
-      dir: currentLang === 'ar' ? 'rtl' : 'ltr',
-      tag: task.id,
-    });
+    showReminder(item, now);
     notifiedIds.add(task.id);
-    changed = true;
+    delete snoozedAt[task.id];
+    shown.push(task.id);
   });
-  if (changed) saveNotifiedIds();
+  if (shown.length) {
+    saveNotifiedIds();
+    reminderStore(['notified', 'snoozed'], d => {
+      d.notified = [...new Set([...(d.notified || []), ...shown])];
+      if (d.snoozed) shown.forEach(id => delete d.snoozed[id]);
+    }).then(() => mirrorReminders());
+  }
   // Between the 30-second checks, a timer brings the next reminder on time
   if (next - now < 30000) reminderTimer = setTimeout(checkNotifications, next - now + 20);
 }
 
-// "30 minutes", "1 hour", "1 day"; uneven times over 90 minutes round to hours
-function leadText(minutes) {
-  let { unit, count } = reminderParts(minutes);
-  if (unit === 'minute' && minutes > 90) {
-    unit = 'hour';
-    count = Math.round(minutes / 60);
-  }
-  return t(`unitLong.${unit}`, { count });
+function showReminder(item, now) {
+  const { title, options } = reminderNotice(item, now);
+  if (!notifyByWorker) return plainNotification(title, options);
+  navigator.serviceWorker.ready
+    .then(reg => reg.showNotification(title, options))
+    .catch(() => plainNotification(title, options));
 }
+
+// A notification from the page itself: no actions, a click opens the task
+function plainNotification(title, { actions, ...options }) {
+  try {
+    const note = new Notification(title, options);
+    note.onclick = () => {
+      window.focus();
+      note.close?.();
+      openTaskFromReminder(options.data.id);
+    };
+  } catch {}
+}
+
+async function updateNotifyByWorker() {
+  try {
+    const status = await navigator.permissions.query({ name: 'notifications' });
+    notifyByWorker = status.state === 'granted' && !!(await navigator.serviceWorker.getRegistration());
+  } catch {
+    notifyByWorker = false;
+  }
+}
+
+// A click on a reminder opens its task: sw.js sends the ID to an open app,
+// or opens it with #task=
+function openTaskFromReminder(id) {
+  if (!tasks.some(task => task.id === id) || modalOverlay.classList.contains('active')) return;
+  rowFor(id)?.scrollIntoView({ block: 'center' });
+  openTask(id);
+}
+
+function openTaskLink() {
+  const link = location.hash.match(/^#task=(.+)$/);
+  if (!link) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  setTimeout(() => openTaskFromReminder(decodeURIComponent(link[1])), 0);
+}
+
+// ── Background reminders ──
+// With notifications on, reminders also come while the app is closed
+// (reminders.js, sw.js). pushStatus says whether they do on this device or
+// why not: on, ios (iPhone or iPad, not added to the Home Screen), brave
+// (Brave with Google's push service off), unsupported, or failed (the
+// server couldn't be reached; tried again on the next start). Kept in
+// localStorage for the menu hint.
+const hasReminderStore = 'indexedDB' in window;
+const notifHint = document.getElementById('notif-hint');
+let pushStatus = localStorage.getItem('push') || '';
+let pushWork = Promise.resolve();
+
+function reminderStore(keys, edit) {
+  return hasReminderStore ? editReminders(keys, edit).catch(() => null) : Promise.resolve(null);
+}
+
+function isAppleMobile() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+// Why this browser can't get reminders while the app is closed, or null
+function pushBlocker() {
+  const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (isAppleMobile() && !installed) return 'ios';
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !hasReminderStore) return 'unsupported';
+  return null;
+}
+
+function setPushStatus(status) {
+  pushStatus = status;
+  if (status) localStorage.setItem('push', status);
+  else localStorage.removeItem('push');
+  showNotifHint();
+}
+
+// The menu says whether reminders come while the app is closed, or why not
+function showNotifHint() {
+  const reason = pushBlocker() === 'ios' ? 'ios' : notificationState() === 'on' ? pushStatus : '';
+  const key = reason && reason !== 'on' ? `menu.notifPush.${reason}` : 'menu.notificationsHint';
+  notifHint.dataset.i18n = key;
+  notifHint.textContent = t(key);
+}
+
+// One change at a time, so turning off and on quickly ends right
+function pushStep(step) {
+  pushWork = pushWork.catch(() => {}).then(step);
+  return pushWork;
+}
+
+const swReady = () => Promise.race([
+  navigator.serviceWorker.ready,
+  new Promise((resolve, reject) => setTimeout(() => reject(new Error('timeout')), 15000)),
+]);
+
+function startBackgroundReminders() {
+  return pushStep(async () => {
+    if (notificationState() !== 'on') return;
+    const blocked = pushBlocker();
+    if (blocked) return setPushStatus(blocked);
+    // Only once the browser itself has allowed notifications (a page can't
+    // subscribe to push before that)
+    const allowed = await navigator.permissions?.query({ name: 'notifications' }).catch(() => null);
+    if (allowed && allowed.state !== 'granted') return setPushStatus('unsupported');
+    try {
+      // Turning off removed the copy, so it is written again
+      mirrored = '';
+      await mirrorReminders(true);
+      setPushStatus(await subscribePush(await swReady()));
+    } catch {
+      setPushStatus('failed');
+    }
+  });
+}
+
+// Turning notifications off removes this device's data from the server
+function stopBackgroundReminders() {
+  return pushStep(async () => {
+    setPushStatus('');
+    if (pushBlocker()) return;
+    try {
+      await unsubscribePush(await navigator.serviceWorker.getRegistration());
+    } catch {}
+  });
+}
+
+// The copy the service worker reads: open tasks with a reminder, and the
+// language. Written a moment after changes; then the reminder times go to
+// the server if they changed.
+let mirrorTimer = null;
+let mirrored = '';
+
+function mirrorReminders(now = false) {
+  clearTimeout(mirrorTimer);
+  if (!hasReminderStore || notificationState() !== 'on') return Promise.resolve();
+  if (!now) {
+    mirrorTimer = setTimeout(() => mirrorReminders(true), 1000);
+    return Promise.resolve();
+  }
+  const items = tasks.filter(task => !task.completed && !task.sample).map(reminderItem).filter(Boolean);
+  const copy = JSON.stringify([items, currentLang]);
+  const write = copy === mirrored ? Promise.resolve()
+    : reminderStore(['tasks', 'lang'], d => {
+      d.tasks = items;
+      d.lang = currentLang;
+    }).then(() => { mirrored = copy; });
+  return write.then(() => pushStatus === 'on' ? sendReminderTimes() : null).catch(() => {});
+}
+
+// What the service worker changed: reminders it showed or snoozed, and
+// tasks completed from a notification while the app was closed (completed
+// as of when Complete was pressed)
+async function loadReminderState() {
+  const data = await reminderStore(['notified', 'snoozed', 'pending'], d => {
+    const pending = d.pending || [];
+    d.pending = undefined;
+    // Both lists joined (older versions kept only the page's), less the
+    // reminders snoozed since
+    const snoozed = d.snoozed || {};
+    d.notified = [...new Set([...(d.notified || []), ...notifiedIds])].filter(id => !(id in snoozed));
+    return { notified: d.notified, snoozed, pending };
+  });
+  if (!data) return;
+  notifiedIds = new Set(data.notified);
+  saveNotifiedIds();
+  snoozedAt = data.snoozed;
+  const done = data.pending.filter(({ id, at }) => {
+    const task = tasks.find(item => item.id === id);
+    return task && !task.completed && (canComplete(task) || at < new Date(task.datetime).getTime());
+  });
+  if (done.length) completeTasks(done.map(item => item.id), new Date(Math.max(...done.map(item => item.at))));
+  checkNotifications();
+}
+
+async function initBackgroundReminders() {
+  if (!hasReminderStore) return showNotifHint();
+  await loadReminderState();
+  if (notificationState() === 'on') return startBackgroundReminders();
+  showNotifHint();
+  const data = await reminderStore(['push', 'leave']);
+  if (data?.push || data?.leave) stopBackgroundReminders();
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'reminders-changed') loadReminderState();
+    if (e.data?.type === 'reminder-open') openTaskFromReminder(e.data.id);
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') loadReminderState();
+});
 
 document.getElementById('btn-notif-settings').addEventListener('click', () => {
   showToast(() => t('toast.notificationHelp'));
@@ -3404,6 +3591,8 @@ function setLanguage(lang, save = true) {
   currentLang = lang;
   if (save) localStorage.setItem('lang', lang);
   applyLanguage();
+  // Reminders shown while the app is closed use the new language too
+  mirrorReminders();
 }
 
 btnLang.addEventListener('click', () => setLanguage(currentLang === 'ar' ? 'en' : 'ar'));
@@ -3701,6 +3890,7 @@ function init() {
   updateOverdueTasks();
   // Translates the page and draws the list
   applyLanguage();
+  showNotifHint();
   lucide.createIcons();
   // Week or Month, if that was the last view (the list stays hidden)
   if (currentView !== 'list') setView(currentView, false);
@@ -3722,8 +3912,15 @@ function init() {
   // Offline support. Relative path so it also works under /TaskManager-app/
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js')
-      .catch(err => console.warn('Service worker not registered', err));
+      .then(updateNotifyByWorker)
+      .catch(err => console.warn('Service worker not registered', err))
+      .then(initBackgroundReminders);
+  } else {
+    showNotifHint();
   }
+  // A click on a reminder while the app was closed opens it at #task=ID
+  openTaskLink();
+  window.addEventListener('hashchange', openTaskLink);
 
   // Smart search is optional, so its code never holds up the first render:
   // it loads after the page if it was used before, otherwise when the

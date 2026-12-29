@@ -765,10 +765,10 @@ if (run('guide')) {
   await off.page.evaluate(() => setLanguage('ar'));
   const helpAr = Object.fromEntries(await off.page.$$eval('.help-topic', items => items.map(el => [el.dataset.topic, el.querySelector('.help-topic-text').textContent])));
   check('guide: Help in Arabic has the AI topics', helpAr.quickadd.startsWith('اكتب مهمة هنا') && helpAr.ai.includes('لمعالجته'));
-  check('guide: the Arabic reminders sentence is the new one', helpAr.notifications.endsWith('لا تصل التذكيرات إلا والتطبيق مفتوح، لعدم وجود خادم يرسلها.') && !helpAr.notifications.includes('تصل التذكيرات فقط'), helpAr.notifications);
+  check('guide: the Arabic reminders sentence is the new one', helpAr.notifications.includes('التذكيرات حتى والتطبيق مغلق') && !helpAr.notifications.includes('لعدم وجود خادم'), helpAr.notifications);
   await off.page.keyboard.press('Escape');
   await calm(off.page, 300);
-  check('guide: the Arabic menu hint for reminders is the new sentence', await off.page.textContent('#notif-hint') === 'لا تصل التذكيرات إلا والتطبيق مفتوح، لعدم وجود خادم يرسلها.');
+  check('guide: the Arabic menu hint for reminders is the new sentence', await off.page.textContent('#notif-hint') === 'تصل التذكيرات حتى والتطبيق مغلق. لا يُحفظ على الخادم إلا مواعيدها وعنوان الإشعارات الخاص بمتصفحك.');
   await off.context.close();
 }
 

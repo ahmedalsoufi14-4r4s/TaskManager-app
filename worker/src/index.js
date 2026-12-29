@@ -3,10 +3,11 @@
 // three fixed jobs (POST /parse, /suggest and /plan, see routes.js) with
 // their instructions kept here, and turns voice recordings into text
 // through Workers AI (POST /transcribe, transcribe.js). It also keeps the
-// encrypted copies for sync between devices (POST /sync/*, sync.js, in D1).
-// It answers only the
-// app's own origin, limits sizes and request rates, and checks every
-// answer before passing it on.
+// encrypted copies for sync between devices (POST /sync/*, sync.js, in D1)
+// and sends reminders while the app is closed (POST /push/* and a cron run
+// every minute, push.js, in D1). It answers only the app's own origin,
+// limits sizes and request rates, and checks every answer before passing
+// it on.
 // The API key is the ANTHROPIC_API_KEY secret, set in the Cloudflare
 // dashboard. Logs hold token counts and error types, never text.
 
@@ -14,6 +15,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { ROUTES } from './routes.js';
 import { AUDIO_TYPES } from './transcribe.js';
 import { SYNC_PATHS, SYNC_MAX_BYTES, checkSync, runSync, syncLimits } from './sync.js';
+import { PUSH_PATHS, PUSH_MAX_BYTES, checkPush, runPush, pushLimits, sendDuePushes } from './push.js';
 
 export { Guard } from './guard.js';
 
@@ -39,6 +41,7 @@ export default {
 
     const url = new URL(request.url);
     if (SYNC_PATHS.includes(url.pathname)) return sync(request, env, url.pathname, cors);
+    if (PUSH_PATHS.includes(url.pathname)) return push(request, env, url.pathname, cors);
     const route = ROUTES[url.pathname];
     if (!route) return json({ error: 'not_found' }, 404, cors);
     if (request.method !== 'POST') return json({ error: 'method' }, 405, { ...cors, Allow: 'POST, OPTIONS' });
@@ -78,7 +81,48 @@ export default {
       return json({ error: failure.error }, failure.status, cors);
     }
   },
+
+  // Every minute: pushes for the reminders that are due (push.js). The log
+  // holds counts only, and only when something was due.
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(sendDuePushes(env, controller.scheduledTime).then(counts => {
+      if (counts?.due) console.log(JSON.stringify({ route: 'cron', ...counts }));
+    }, err => console.log(JSON.stringify({ route: 'cron', error: err && err.name }))));
+  },
 };
+
+// Push: the same checks as sync, its own limits. Only a device's own
+// secret token can change or remove its schedule (push.js).
+async function push(request, env, path, cors) {
+  if (request.method !== 'POST') return json({ error: 'method' }, 405, { ...cors, Allow: 'POST, OPTIONS' });
+  const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') return json({ error: 'content_type' }, 415, cors);
+  const body = await readBody(request, PUSH_MAX_BYTES);
+  if (body === null) return json({ error: 'too_large' }, 413, cors);
+  let data;
+  try {
+    data = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return json({ error: 'bad_request' }, 400, cors);
+  }
+  const checked = checkPush(path, data, env);
+  if (checked.error) return json({ error: checked.error }, checked.error === 'too_many' ? 413 : 400, cors);
+  if (!env.SYNC_DB || !env.VAPID_PUBLIC_KEY) return json({ error: 'not_configured' }, 503, cors);
+
+  const limits = pushLimits(env);
+  const guard = env.GUARD.get(env.GUARD.idFromName('global'));
+  const pass = await guard.take(`push:${clientKey(request)}`, limits.perMinute, limits.daily, 'push');
+  if (!pass.ok) {
+    return json({ error: pass.error, retryAfter: pass.retryAfter }, 429, { ...cors, 'Retry-After': String(pass.retryAfter) });
+  }
+  try {
+    const [status, answer] = await runPush(path, checked.input, env);
+    return json(answer, status, cors);
+  } catch (err) {
+    console.log(JSON.stringify({ route: path, error: err && err.name }));
+    return json({ error: 'upstream' }, 502, cors);
+  }
+}
 
 // Sync: the same checks as the other routes, its own limits, and a storage
 // cap per space (sync.js)

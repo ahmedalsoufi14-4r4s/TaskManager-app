@@ -28,7 +28,7 @@ A fast, private task manager that works offline, installs like an app, and speak
 - Fast deadline entry: a date field with a calendar, 12-hour time with AM/PM, and Today, Tomorrow, Next week and No date buttons, with a preview and a warning for past times.
 - Checklists inside a task (up to 50 items): add, tick, edit in place and reorder by dragging or with the arrow keys. A card shows progress like 2/5 and opens to tick items without opening the task.
 - Repeating tasks: daily, weekdays, weekly, monthly, yearly, or every N days or weeks on chosen weekdays, ending never, on a date or after N times. Editing asks whether the change is for this task only or for this and future ones.
-- Reminders: none, at the deadline, 5 minutes to 1 day before, or a custom time, with a default for new tasks and browser notifications if allowed.
+- Reminders: none, at the deadline, 5 minutes to 1 day before, or a custom time, with a default for new tasks and browser notifications if allowed. They arrive even when the app is closed (Web Push), and a reminder opens its task or offers Complete and Snooze 10 minutes. On iPhone and iPad this needs the app on the Home Screen; in Brave, "Use Google services for push messaging" must be on. Where push isn't available, reminders arrive while the app is open and the menu says why.
 - Overdue tasks are kept apart from completed ones. Times show as "in 2 h" or "overdue by 1 day" and refresh every 30 seconds.
 
 ### Finding and organizing
@@ -131,6 +131,8 @@ There are no accounts, no analytics, no ads and no tracking. Fonts and icons are
 
 **Always on the device.** Your tasks, checklists, settings and backups are stored in your browser (`localStorage`). Nothing is sent anywhere unless you turn on one of the features below. Clearing the site data removes them.
 
+**Notifications (optional, off by default).** With notifications on, reminders also arrive while the app is closed. The server (Cloudflare D1) stores only a random device ID, a hash of a secret device token, your browser's push address and the times your reminders are due. Never task names or any task text. Each minute it sends an empty push (no payload) to a device with a reminder due; the app's service worker then reads the due reminders on the device and shows them. Sent times are deleted, a push address the browser drops is deleted, a device unused for 60 days is deleted, and turning notifications off deletes this device's data at once. The browser's push service (Google, Mozilla, Microsoft or Apple) sees that a push arrived, but not what it is about.
+
 **Smart search (optional).** It runs entirely on the device. Turning it on downloads the model once (about 138 MB) from the Hugging Face CDN and a small runtime file from jsDelivr, which can see your IP address as for any download. Task text never leaves the browser.
 
 **AI features (optional, off by default).** When used, the app sends only what each feature needs to the Cloudflare Worker, which passes it to the Claude API:
@@ -154,7 +156,8 @@ tips.js                                    tooltips and Help mode
 calendar.*, stats.*, sync.*, ai.*          features loaded when first used
 semantic.js, semantic-worker.js            smart search
 tour.*                                     welcome tour and help
-sw.js, manifest.webmanifest                offline and install
+reminders.js                               reminder rules and text, shared with sw.js
+sw.js, manifest.webmanifest                offline, install, reminders while closed
 worker/                                    the Cloudflare Worker
 docs/                                      architecture notes and images
 ```

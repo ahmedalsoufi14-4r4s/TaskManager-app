@@ -299,7 +299,7 @@ const STRINGS = {
     'empty.example2': 'Call mom today',
     'empty.example3': 'Read 20 pages',
     'privacy.title': 'Private by default',
-    'privacy.line': 'Your tasks are stored only on this device. Nothing about them is sent anywhere unless you turn on AI features or sync.',
+    'privacy.line': 'Your tasks are stored only on this device. Nothing about them is sent anywhere unless you turn on AI features or sync. With notifications on, only reminder times and your browser’s push address are stored on the server.',
     'hint.add': 'Type a task and press Enter. Add a day or time, like “tomorrow 7pm”, to set a deadline.',
     'hint.card': 'Tick the box when a task is done. Tap a task to change it, or the three dots for more.',
     'hint.hide': 'Hide this tip',
@@ -390,7 +390,11 @@ const STRINGS = {
     'menu.language': 'Language',
     'menu.notifications': 'Notifications',
     'menu.defaultReminder': 'Default reminder',
-    'menu.notificationsHint': 'Reminders only arrive while the app is open, because there is no server to send them.',
+    'menu.notificationsHint': 'Reminders arrive even when the app is closed. Only their times and your browser’s push address are stored on the server.',
+    'menu.notifPush.ios': 'On iPhone and iPad, add the app to your Home Screen (Share, then Add to Home Screen) and open it from there to get reminders while it’s closed. Until then they only arrive while it’s open.',
+    'menu.notifPush.brave': 'Brave is blocking reminders while the app is closed. In Brave’s Settings, under Privacy and security, turn on “Use Google services for push messaging”, then turn notifications off and on here. Until then they only arrive while the app is open.',
+    'menu.notifPush.unsupported': 'This browser can’t get reminders while the app is closed, so they only arrive while it’s open.',
+    'menu.notifPush.failed': 'Couldn’t reach the server to set up reminders for when the app is closed, so for now they only arrive while it’s open. It tries again the next time you open the app.',
     'menu.smartSearch': 'Smart search',
     'menu.ai': 'AI features',
     'menu.aiHint': 'Quick add, suggestions and Plan my day send the text you type to Claude, Anthropic’s AI, to process it. When your browser can’t turn speech into text itself, your voice recording is sent to Cloudflare to turn it into text.',
@@ -431,6 +435,9 @@ const STRINGS = {
 
     'notify.due': 'Due in {amount} · {date}',
     'notify.dueNow': 'Due now · {date}',
+    'notify.overdue': 'Overdue · {date}',
+    'notify.complete': 'Complete',
+    'notify.snooze': 'Snooze {amount}',
 
     // Reminders: how long before the deadline a task notifies
     'field.reminder': 'Reminder',
@@ -509,6 +516,7 @@ const STRINGS = {
     'reminder.blocked': 'Notifications are blocked for this site, so this reminder won’t show.',
     'reminder.howTo': 'How to allow',
     'reminder.unsupported': 'This browser can’t show notifications, so this reminder won’t show.',
+    'reminder.ios': 'On iPhone and iPad, add the app to your Home Screen to get this reminder.',
     'reminder.invalid': 'Enter a whole number of at least 1, up to 30 days in total.',
     'toast.reminderPassed': 'Saved. Its reminder time had already passed, so it comes right away.',
     'unitLong.minute': { one: '{count} minute', other: '{count} minutes' },
@@ -630,7 +638,7 @@ const STRINGS = {
     'guide.theme.title': 'Theme',
     'guide.theme.text': 'Choose Light or Dark, or System to follow your device.',
     'guide.notifications.title': 'Reminders',
-    'guide.notifications.text': 'Turn on notifications for task reminders and pick the default reminder. Your browser asks for permission first. Reminders only arrive while the app is open, because there is no server to send them.',
+    'guide.notifications.text': 'Turn on notifications for reminders, even with the app closed, and pick the default reminder. The server keeps only their times and your browser’s push address. On iPhone and iPad, add the app to the Home Screen first.',
     'guide.export.title': 'Export a report',
     'guide.export.text': 'Download a readable text file listing every task with its deadline, label, priority and status.',
     'guide.backup.title': 'Backup and restore',
@@ -662,6 +670,7 @@ const STRINGS = {
     'help.tip.calendar': 'In Week or Month, drag a task to another day to move it. Undo is in the message that follows.',
     'help.tip.sync': 'Changes made in another tab show up here by themselves.',
     'help.tip.backup': 'Tasks are kept only in this browser, so make a backup now and then. The weekly reminder can be turned off in the menu.',
+    'help.tip.reminders': 'Reminders arrive even when the app is closed. Tap one to open its task, or use Complete or Snooze 10 minutes on it where your device shows them.',
     'help.key.arrows': 'Arrow keys',
     'help.key.calendar': 'Move between days in the calendar',
     'help.key.month': 'Previous or next month in the calendar',
@@ -845,7 +854,7 @@ const STRINGS = {
     'tip.prefTheme': 'Choose light, dark, or follow your device.',
     'tip.prefSmart': 'Search by meaning, not only exact words. Downloads a model once.',
     'tip.prefAi': 'Turn on the AI helpers. They send what you type to Claude.',
-    'tip.prefNotif': 'Get a notification when a task reminder is due.',
+    'tip.prefNotif': 'Get a notification when a task reminder is due, even with the app closed.',
     'tip.prefReminder': 'How long before the deadline new tasks remind you.',
     'tip.prefTips': 'Show a tip when you hover or press and hold something.',
     'tip.notifSettings': 'See how to allow notifications in your browser.',
@@ -1181,7 +1190,7 @@ const STRINGS = {
     'empty.example2': 'الاتصال بأمي اليوم',
     'empty.example3': 'قراءة 20 صفحة',
     'privacy.title': 'خاص افتراضيًا',
-    'privacy.line': 'مهامك محفوظة على هذا الجهاز فقط. لا يُرسَل أي شيء عنها إلى أي مكان ما لم تفعّل ميزات الذكاء الاصطناعي أو المزامنة.',
+    'privacy.line': 'مهامك محفوظة على هذا الجهاز فقط. لا يُرسَل أي شيء عنها إلى أي مكان ما لم تفعّل ميزات الذكاء الاصطناعي أو المزامنة. وعند تفعيل الإشعارات لا يُحفظ على الخادم إلا مواعيد التذكيرات وعنوان الإشعارات الخاص بمتصفحك.',
     'hint.add': 'اكتب مهمة ثم اضغط مفتاح الإدخال. أضف يومًا أو وقتًا، مثل «بكرة 7 مساءً»، لتحديد موعد نهائي.',
     'hint.card': 'علّم المربع عند إنجاز المهمة. اضغط على المهمة لتعديلها، أو على النقاط الثلاث للمزيد.',
     'hint.hide': 'إخفاء هذه النصيحة',
@@ -1280,7 +1289,11 @@ const STRINGS = {
     'menu.language': 'اللغة',
     'menu.notifications': 'الإشعارات',
     'menu.defaultReminder': 'التذكير الافتراضي',
-    'menu.notificationsHint': 'لا تصل التذكيرات إلا والتطبيق مفتوح، لعدم وجود خادم يرسلها.',
+    'menu.notificationsHint': 'تصل التذكيرات حتى والتطبيق مغلق. لا يُحفظ على الخادم إلا مواعيدها وعنوان الإشعارات الخاص بمتصفحك.',
+    'menu.notifPush.ios': 'على iPhone وiPad، أضف التطبيق إلى الشاشة الرئيسية (مشاركة ثم «إضافة إلى الشاشة الرئيسية») وافتحه من هناك لتصلك التذكيرات وهو مغلق. حتى ذلك الحين لا تصل إلا والتطبيق مفتوح.',
+    'menu.notifPush.brave': 'يمنع Brave وصول التذكيرات والتطبيق مغلق. من إعدادات Brave، ضمن الخصوصية والأمان، فعّل «Use Google services for push messaging»، ثم أوقف الإشعارات هنا وشغّلها من جديد. حتى ذلك الحين لا تصل التذكيرات إلا والتطبيق مفتوح.',
+    'menu.notifPush.unsupported': 'لا يستطيع هذا المتصفح استقبال التذكيرات والتطبيق مغلق، لذا لا تصل إلا وهو مفتوح.',
+    'menu.notifPush.failed': 'تعذّر الوصول إلى الخادم لإعداد التذكيرات والتطبيق مغلق، لذا لا تصل حاليًا إلا وهو مفتوح. ستُعاد المحاولة عند فتح التطبيق في المرة القادمة.',
     'menu.smartSearch': 'البحث الذكي',
     'menu.ai': 'ميزات الذكاء الاصطناعي',
     'menu.aiHint': 'ترسل الإضافة السريعة والاقتراحات وخطة اليوم النص الذي تكتبه إلى كلود، الذكاء الاصطناعي من أنثروبيك، لمعالجته. وإذا لم يستطع متصفحك تحويل الكلام إلى نص بنفسه، يُرسَل تسجيل صوتك إلى كلاودفلير لتحويله إلى نص.',
@@ -1328,6 +1341,9 @@ const STRINGS = {
 
     'notify.due': 'موعدها بعد {amount} · {date}',
     'notify.dueNow': 'موعدها الآن · {date}',
+    'notify.overdue': 'متأخرة · {date}',
+    'notify.complete': 'إنجاز',
+    'notify.snooze': 'تأجيل {amount}',
 
     'field.reminder': 'التذكير',
     'field.repeat': 'التكرار',
@@ -1407,6 +1423,7 @@ const STRINGS = {
     'reminder.blocked': 'الإشعارات محظورة لهذا الموقع، لذا لن يظهر هذا التذكير.',
     'reminder.howTo': 'طريقة السماح',
     'reminder.unsupported': 'هذا المتصفح لا يعرض الإشعارات، لذا لن يظهر هذا التذكير.',
+    'reminder.ios': 'على iPhone وiPad، أضف التطبيق إلى الشاشة الرئيسية ليصلك هذا التذكير.',
     'reminder.invalid': 'أدخل عددًا صحيحًا لا يقل عن 1، وبحد أقصى 30 يومًا.',
     'toast.reminderPassed': 'حُفظت المهمة. وقت تذكيرها مضى، لذا يصلك الآن.',
     'unitLong.minute': {
@@ -1532,7 +1549,7 @@ const STRINGS = {
     'guide.theme.title': 'المظهر',
     'guide.theme.text': 'اختر فاتحًا أو داكنًا، أو «حسب النظام» ليتبع إعداد جهازك.',
     'guide.notifications.title': 'التذكيرات',
-    'guide.notifications.text': 'فعّل الإشعارات لتصلك تذكيرات المهام، واختر التذكير الافتراضي. سيطلب المتصفح إذنك أولًا. لا تصل التذكيرات إلا والتطبيق مفتوح، لعدم وجود خادم يرسلها.',
+    'guide.notifications.text': 'فعّل الإشعارات لتصلك التذكيرات حتى والتطبيق مغلق، واختر التذكير الافتراضي. لا يحتفظ الخادم إلا بمواعيدها وعنوان الإشعارات الخاص بمتصفحك. على iPhone وiPad، أضف التطبيق إلى الشاشة الرئيسية أولًا.',
     'guide.export.title': 'تصدير تقرير',
     'guide.export.text': 'نزّل ملفًا نصيًا مقروءًا يضم كل مهامك مع مواعيدها وتصنيفاتها وأولوياتها وحالاتها.',
     'guide.backup.title': 'النسخ الاحتياطي والاستعادة',
@@ -1564,6 +1581,7 @@ const STRINGS = {
     'help.tip.calendar': 'في الأسبوع أو الشهر، اسحب مهمة إلى يوم آخر لنقلها. زر التراجع في الرسالة التي تظهر بعدها.',
     'help.tip.sync': 'التغييرات التي تجريها في تبويب آخر تظهر هنا تلقائيًا.',
     'help.tip.backup': 'مهامك محفوظة في هذا المتصفح فقط، فاحفظ نسخة احتياطية من حين لآخر. ويمكنك إيقاف التذكير الأسبوعي من القائمة.',
+    'help.tip.reminders': 'تصل التذكيرات حتى والتطبيق مغلق. اضغط على التذكير لفتح مهمته، أو استخدم «إنجاز» أو «تأجيل 10 دقائق» عليه إن ظهرا على جهازك.',
     'help.key.arrows': 'الأسهم',
     'help.key.calendar': 'التنقل بين الأيام في التقويم',
     'help.key.month': 'الشهر السابق أو التالي في التقويم',
@@ -1746,7 +1764,7 @@ const STRINGS = {
     'tip.prefTheme': 'اختر الفاتح أو الداكن، أو اتبع جهازك.',
     'tip.prefSmart': 'ابحث بالمعنى وليس بالكلمات المطابقة فقط. ينزّل نموذجًا مرة واحدة.',
     'tip.prefAi': 'شغّل مساعدات الذكاء الاصطناعي. ترسل ما تكتبه إلى Claude.',
-    'tip.prefNotif': 'احصل على إشعار عند حلول تذكير مهمة.',
+    'tip.prefNotif': 'احصل على إشعار عند حلول تذكير مهمة، حتى والتطبيق مغلق.',
     'tip.prefReminder': 'كم قبل الموعد تذكّرك المهام الجديدة.',
     'tip.prefTips': 'اعرض تلميحًا عندما تمرّر المؤشر أو تضغط مطولًا على شيء.',
     'tip.notifSettings': 'اعرف كيف تسمح بالإشعارات في متصفحك.',
@@ -1808,7 +1826,8 @@ const STRINGS = {
 
 // Saved choice first, then Arabic for an Arabic browser, else English
 function detectLanguage() {
-  const saved = localStorage.getItem('lang');
+  // The service worker (sw.js) has no localStorage; it sets the language itself
+  const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem('lang');
   if (saved && STRINGS[saved]) return saved;
   const browser = (navigator.languages && navigator.languages[0]) || navigator.language || '';
   return browser.toLowerCase().startsWith('ar') ? 'ar' : 'en';

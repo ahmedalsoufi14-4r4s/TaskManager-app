@@ -1,6 +1,7 @@
 # Task Manager AI: the Worker between the app and the Claude API.
 # No secrets here. The API key is the ANTHROPIC_API_KEY secret, added in
-# the Cloudflare dashboard (Settings > Variables and Secrets).
+# the Cloudflare dashboard (Settings > Variables and Secrets). The VAPID
+# private key for push is the VAPID_PRIVATE_JWK secret (wrangler secret put).
 name = "task-manager-ai"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
@@ -27,6 +28,24 @@ SYNC_SPACE_BYTES = "3000000"
 SYNC_SPACE_ITEMS = "5000"
 SYNC_ITEM_BYTES = "24000"
 
+# Reminders while the app is closed (src/push.js): requests per IP per
+# minute and for everyone per day, reminder times one device may keep,
+# devices in all, and pushes per cron run (the free plan allows 50 requests
+# to other sites per run; the rest go the next minute)
+PUSH_PER_MINUTE = "30"
+PUSH_DAILY_CAP = "20000"
+PUSH_MAX_REMINDERS = "100"
+PUSH_MAX_DEVICES = "5000"
+PUSH_BATCH = "40"
+# The VAPID public key (the app has the same one in reminders.js) and who
+# push services can contact
+VAPID_PUBLIC_KEY = "BD3C4Ox05M8GfgvS6_QI5X8x7CNVO0dsfPZ897Kypl3GgzCtRv1sr3AmFPUtrqee01-MldsDW3i9PpqrhFrWvFU"
+VAPID_SUBJECT = "https://ahmedalsoufi14-4r4s.github.io/TaskManager-app/"
+
+# Sends the pushes for due reminders (src/push.js)
+[triggers]
+crons = ["* * * * *"]
+
 # Workers AI, for Whisper in /transcribe (src/transcribe.js)
 [ai]
 binding = "AI"
@@ -40,7 +59,8 @@ class_name = "Guard"
 tag = "v1"
 new_sqlite_classes = ["Guard"]
 
-# Encrypted task copies for sync (migrations/0001_sync.sql)
+# Encrypted task copies for sync (migrations/0001_sync.sql) and push
+# schedules (migrations/0002_push.sql)
 [[d1_databases]]
 binding = "SYNC_DB"
 database_name = "task-manager-sync"

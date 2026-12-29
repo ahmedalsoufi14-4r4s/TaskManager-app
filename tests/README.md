@@ -45,7 +45,7 @@ node test15.mjs                 # long suites take parts, listed in the comment 
 
 | File | What it checks |
 | --- | --- |
-| `smoke.mjs` | The main paths across the whole app: add, edit, complete, delete and undo, checklist, filters, search, sort, reminders, repeat, quick add, language, theme, offline, calendar |
+| `smoke.mjs` | The main paths across the whole app: add, edit, complete, delete and undo, checklist, filters, search, sort, reminders, background reminders (mocked), repeat, quick add, language, theme, offline, calendar |
 | `test.mjs`, `test2.mjs`, `test3.mjs`, `test5.mjs`, `test6.mjs` | The core: overdue and completed states, filters, sort, the select bar, form validation, quick dates and times, backup, restore and the report, wrong-language text |
 | `test7.mjs` | The look: colour tokens, contrast, state indicators, hover, focus and press, the moving background, entrance animations, sliding indicators, layout shift |
 | `test8.mjs` | Smart search and Arabic keyword search, with a stand-in model |
@@ -59,6 +59,7 @@ node test15.mjs                 # long suites take parts, listed in the comment 
 | `test17.mjs` | Sync between two browser contexts through the real Worker and a local D1 database |
 | `test18.mjs` | The Week and Month calendar views, drag and drop, keyboard moves |
 | `test19.mjs` | Tooltips: a tip for every control in both languages, hover, focus, long press, Help mode, the Show tips switch, screen edges, right to left |
+| `test20.mjs` | Reminders while the app is closed (Web Push): the `/push` routes and the cron run against a local Worker and D1 with a stand-in push service, the cron's CPU time, and the app with a mocked push subscription (closed app, never twice, Complete, Snooze, turn off, reasons it can't) |
 | `test-pwa.mjs` | Offline use, the service worker, updates and the manifest |
 | `worker-unit.mjs`, `transcribe-unit.mjs` | The Worker's own logic with made-up answers, no network |
 | `worker-check.mjs` | The Worker's guards (origin, sizes, rate limits) against a running Worker |
