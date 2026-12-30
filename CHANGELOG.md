@@ -37,3 +37,7 @@ First public release.
 - A change made just before the app is hidden or closed is no longer left behind: it is sent at once.
 - The service worker deletes only its own old caches, never those of other sites on the same github.io address.
 - The round Add task button no longer covers the last button of the empty state on a phone.
+- Two devices that both turned sync on no longer look linked when they are not: a different code (typed or scanned) now asks "Switch to the new one?", and switching keeps and merges both task lists.
+- The Synced screen and the code step show the last 4 characters of the code, say both devices must match, and say no other device is linked until it joins. The QR step says to scan from inside the app.
+- After a test reminder the app says to check Do Not Disturb and priority notifications (also in Help).
+- A synced task missing a field (such as its label) no longer stops the list from drawing, and a problem on the device is no longer shown as a server error.

@@ -5,7 +5,8 @@ let tasks = [];
 function loadTasks() {
   const stored = localStorage.getItem('tasks');
   const parsed = stored ? JSON.parse(stored) : [];
-  tasks = parsed.map(t => ({
+  // Missing fields get safe defaults, so a task from sync never breaks the list
+  tasks = parsed.map(cleanTask).filter(Boolean).map(t => ({
     ...t,
     completed: t.completed ?? false
   }));
@@ -319,9 +320,11 @@ const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
 function cleanTask(task) {
   if (!task || typeof task !== 'object' || Array.isArray(task)) return null;
   const clean = { ...task, name: String(task.name ?? '') };
-  if ('label' in task) clean.label = String(task.label ?? 'other');
-  if ('priority' in task && PRIORITY_RANK[task.priority] === undefined) clean.priority = 'low';
-  if ('datetime' in task && typeof task.datetime !== 'string') clean.datetime = '';
+  // A missing field gets a safe default, so the list always draws (a task
+  // from another device may lack one)
+  clean.label = String(task.label ?? 'other') || 'other';
+  if (PRIORITY_RANK[task.priority] === undefined) clean.priority = 'low';
+  if (typeof task.datetime !== 'string') clean.datetime = '';
   return clean;
 }
 
@@ -3379,7 +3382,8 @@ document.getElementById('btn-test-reminder').addEventListener('click', async (e)
   } catch {}
   if (!ok) reminderStore(['test'], d => { d.test = undefined; });
   const at = new Date(minute * 60000);
-  note.textContent = ok ? t('push.testSet', { time: formatClock(at.getHours(), at.getMinutes()) }) : t('push.testFailed');
+  // Windows Do Not Disturb hides a reminder that did arrive, so say where to look
+  note.textContent = ok ? `${t('push.testSet', { time: formatClock(at.getHours(), at.getMinutes()) })} ${t('push.testMissed')}` : t('push.testFailed');
   renderPushStatus();
 });
 

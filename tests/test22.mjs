@@ -85,7 +85,7 @@ function stop(child) {
   if (child.exitCode !== null) return;
   try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
 }
-const needWorker = run('pace') || run('leave') || run('push') || run('test') || run('api');
+const needWorker = run('pace') || run('leave') || run('push') || run('test') || run('switch') || run('api');
 let W = null;
 if (needWorker) {
   const port = 8797;
@@ -533,6 +533,103 @@ if (run('caches')) {
   check('caches: this app’s old cache is deleted', !!keys && !keys.includes('task-manager-v1'), JSON.stringify(keys));
   check('caches: another site’s cache on the same origin is kept', !!keys && keys.includes('other-site-cache'));
   await context.close();
+}
+
+// ── Both devices turned sync on first: different codes ──
+if (run('switch')) {
+  const a = await device({ name: 'sw-a', seed: [task('a1', 'From laptop', local(new Date(Date.now() + 5 * 86400000)))] });
+  const b = await device({ name: 'sw-b', seed: [task('b1', 'From phone', local(new Date(Date.now() + 6 * 86400000)))] });
+  const codeA = await turnOn(a.page);
+  const codeB = await turnOn(b.page);
+  const text = (page, key) => page.evaluate(key => t(key), key);
+  const end = c => c.replace(/-/g, '').slice(-4);
+  check('switch: after turning on, the code view says no other device is linked yet',
+    (await a.page.textContent('[data-view="code"] .sync-devices')).includes(await text(a.page, 'sync.codeDevices'))
+    && /No other device is linked/.test(await text(a.page, 'sync.codeDevices')));
+  check('switch: the QR step says to scan from inside the app (Join with a code)',
+    await a.page.isVisible('[data-view="code"] .sync-qr-note') && /inside the app/.test(await a.page.textContent('[data-view="code"] .sync-qr-note')));
+  check('switch: the code view shows the last 4 characters', (await a.page.textContent('[data-view="code"] .sync-end-code')) === end(codeA));
+  await a.page.screenshot({ path: `${SHOTS}/code-en-desktop.png` });
+  await a.page.click('[data-view="code"] [data-action="done"]');
+  check('switch: the Synced screen shows the last 4 and says both devices must match',
+    (await a.page.textContent('[data-view="on"] .sync-end-code')) === end(codeA) && /same 4/.test(await a.page.textContent('[data-view="on"] .sync-check')));
+  await closeAll(a.page);
+  await closeAll(b.page);
+
+  // A typed code that differs: asks first
+  await openSync(b.page);
+  await b.page.click('[data-view="on"] [data-action="join"]');
+  await b.page.fill('#sync-code-input', codeA);
+  await b.page.click('[data-view="join"] [data-action="join-go"]');
+  await b.page.waitForSelector('[data-view="switch"]:not([hidden])');
+  await b.page.screenshot({ path: `${SHOTS}/switch-en-desktop.png` });
+  check('switch: a different typed code asks whether to switch', (await b.page.textContent('[data-view="switch"] .sync-lead')) === await text(b.page, 'sync.switchLead'));
+  check('switch: both endings are shown', (await b.page.textContent('[data-view="switch"] [data-for="now"]')) === end(codeB)
+    && (await b.page.textContent('[data-view="switch"] [data-for="new"]')) === end(codeA));
+  await b.page.click('[data-view="switch"] [data-action="switch-cancel"]');
+  await b.page.waitForSelector('[data-view="on"]:not([hidden])');
+  check('switch: Cancel keeps the old code', await b.page.evaluate(c => localStorage.getItem('syncCode') === c, codeB.replace(/-/g, '')));
+
+  await b.page.click('[data-view="on"] [data-action="join"]');
+  await b.page.fill('#sync-code-input', codeA);
+  await b.page.click('[data-view="join"] [data-action="join-go"]');
+  await b.page.waitForSelector('[data-view="switch"]:not([hidden])');
+  await b.page.click('[data-view="switch"] [data-action="switch-go"]');
+  await b.page.waitForSelector('[data-view="on"]:not([hidden])', { timeout: 15000 });
+  await syncIdle(b.page).catch(() => {});
+  await a.page.evaluate(() => runSync());
+  await syncIdle(a.page);
+  check('switch: Switch joins the new code', await b.page.evaluate(c => localStorage.getItem('syncCode') === c, codeA.replace(/-/g, '')));
+  check('switch: both lists are merged on the switching device', (await names(b.page)).sort().join() === 'From laptop,From phone', (await names(b.page)).join());
+  check('switch: and the other device got the switching device’s task', (await names(a.page)).sort().join() === 'From laptop,From phone', (await names(a.page)).join());
+  check('switch: both devices now show the same last 4',
+    (await b.page.textContent('[data-view="on"] .sync-end-code')) === (await a.page.evaluate(() => syncEnd(localStorage.getItem('syncCode')))));
+
+  // A link from a scanned code: same code changes nothing, a different one asks
+  const c = await device({ name: 'sw-c', seed: [task('c1', 'From tablet', local(new Date(Date.now() + 7 * 86400000)))] });
+  const codeC = await turnOn(c.page);
+  await closeAll(c.page);
+  await c.page.evaluate(code => openSyncPage(null, code), codeA.replace(/-/g, ''));
+  await c.page.waitForSelector('[data-view="switch"]:not([hidden])');
+  check('switch: a scanned link with a different code asks to switch', true);
+  await c.page.click('[data-view="switch"] [data-action="switch-cancel"]');
+  await closeAll(c.page);
+  await c.page.evaluate(code => openSyncPage(null, code), codeC.replace(/-/g, ''));
+  await c.page.waitForSelector('[data-view="on"]:not([hidden])');
+  check('switch: a scanned link with the same code changes nothing', await c.page.evaluate(c => localStorage.getItem('syncCode') === c, codeC.replace(/-/g, '')));
+  await closeAll(c.page);
+
+  // A task from another device without a label still draws, and a
+  // problem here is never called a server error
+  await b.page.evaluate(when => {
+    tasks.push({ id: 'nl', name: 'No label', datetime: when, priority: 'low', completed: false, updatedAt: Date.now() });
+    saveTasks();
+    runSync();
+  }, local(new Date(Date.now() + 3 * 86400000)));
+  await syncIdle(b.page);
+  await a.page.evaluate(() => runSync());
+  await syncIdle(a.page);
+  await a.page.waitForFunction(() => document.body.textContent.includes('No label'), null, { timeout: 5000 }).catch(() => {});
+  check('switch: a task without a label draws and sync stays synced',
+    (await names(a.page)).includes('No label') && await a.page.evaluate(() => syncState === 'synced' && document.body.textContent.includes('No label')));
+  await a.page.evaluate(() => { window.__merge = syncMerge; syncMerge = () => { throw new Error('draw'); }; });
+  await a.page.evaluate(() => runSync());
+  await syncIdle(a.page).catch(() => {});
+  const problem = await a.page.evaluate(() => ({ state: syncState, why: syncProblem }));
+  check('switch: a failure on this device is not reported as a server error', problem.state === 'error' && problem.why === 'local', JSON.stringify(problem));
+  await a.page.evaluate(() => { syncMerge = window.__merge; });
+  const ar = await device({ name: 'sw-ar', lang: 'ar', mobile: true, theme: 'dark' });
+  await turnOn(ar.page);
+  await ar.page.screenshot({ path: `${SHOTS}/code-ar-phone-dark.png` });
+  await ar.page.click('[data-view="code"] [data-action="done"]');
+  await calm(ar.page);
+  await ar.page.screenshot({ path: `${SHOTS}/on-ar-phone-dark.png` });
+  await ar.page.evaluate(code => openSyncPage(null, code), codeA.replace(/-/g, ''));
+  await ar.page.waitForSelector('[data-view="switch"]:not([hidden])');
+  await calm(ar.page);
+  await ar.page.screenshot({ path: `${SHOTS}/switch-ar-phone-dark.png` });
+  await ar.context.close();
+  for (const d of [a, b, c]) await d.context.close();
 }
 
 // ── The routes ──

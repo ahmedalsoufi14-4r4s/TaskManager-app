@@ -519,6 +519,7 @@ scenario('background-reminders', async ck => {
       const last = calls.filter(c => c.path === 'push/schedule').slice(before).at(-1)?.body;
       return !!last && last.space === null && last.times.some(m => m * 60000 - new Date(NOW).getTime() > 20000 && m * 60000 - new Date(NOW).getTime() < 100000);
     })(), JSON.stringify(calls.filter(c => c.path === 'push/schedule').at(-1)?.body));
+  ck('after the test reminder it says to check Do Not Disturb and priority notifications', /Do Not Disturb/.test(await page.textContent('#push-test-note')) && /priority notifications/.test(await page.textContent('#push-test-note')));
   const sw = context.serviceWorkers().find(w => w.url().endsWith('/sw.js'));
   ck('the service worker has the shared reminder code and text', !!sw && await sw.evaluate(() => typeof showDueReminders === 'function' && typeof reminderNotice === 'function' && t('notify.complete') === 'Complete'));
   await page.click('.pref-row:has(#pref-notifications) .toggle');
@@ -852,6 +853,9 @@ scenario('sync', async ck => {
   await A.page.waitForSelector('[data-view="code"]:not([hidden]) .sync-code');
   const code = await A.page.textContent('[data-view="code"] .sync-code');
   ck('turning on shows a code in 7 groups and a QR code', /^([0-9A-Z]{4}-){6}[0-9A-Z]{4}$/.test(code) && !!(await A.page.$('.sync-qr svg .qr-fg')), code);
+  ck('the code step says no other device is linked yet, and to scan from inside the app',
+    /No other device is linked/.test(await A.page.textContent('[data-view="code"] .sync-devices')) && /inside the app/.test(await A.page.textContent('[data-view="code"] .sync-qr-note')));
+  ck('the code step shows the last 4 characters', (await A.page.textContent('[data-view="code"] .sync-end-code')) === code.slice(-4));
   await idle(A.page);
 
   await openSync(B.page);
@@ -862,6 +866,18 @@ scenario('sync', async ck => {
   await syncNow(A.page);
   ck('the first device gets the joined device’s task', !!(await one(A.page, 's3')));
   ck('the menu shows Synced', /Synced/.test(await B.page.textContent('#sync-hint')));
+  ck('the Synced screen shows the same last 4 on both devices', (await B.page.textContent('[data-view="on"] .sync-end-code')) === code.slice(-4) && /same 4/.test(await B.page.textContent('[data-view="on"] .sync-check')));
+  // This device sends the task without its label, as another version of the app might
+  await B.page.evaluate(() => {
+    const send = syncPending;
+    syncPending = () => send().map(e => e.task ? { ...e, task: Object.fromEntries(Object.entries(e.task).filter(([k]) => k !== 'label')) } : e);
+    tasks.push({ id: 'nolabel', name: 'Without label', datetime: '2027-02-01T10:00', label: 'work', priority: 'low', completed: false, updatedAt: Date.now() });
+    saveTasks();
+    return runSync().then(() => { syncPending = send; });
+  });
+  await idle(B.page);
+  await syncNow(A.page);
+  ck('a synced task that lacks its label still draws and sync stays synced', await until(A.page, () => syncState === 'synced' && document.body.textContent.includes('Without label')));
 
   await A.page.evaluate(() => { tasks.push({ id: 's4', name: 'Added after', datetime: '', label: 'work', priority: 'low', completed: false, reminder: null }); saveTasks(); applyFilterAndSearch(); });
   ck('a change is sent by itself after a short wait', await until(A.page, () => JSON.parse(localStorage.getItem('syncKnown') || '{}').s4 !== undefined));

@@ -76,6 +76,33 @@
   font-size: 14px;
 }
 
+/* The last 4 characters of the code: both devices must show the same ones */
+.sync-check {
+  margin: 0;
+  font-size: 14px;
+}
+
+.sync-check p {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.sync-end {
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+}
+
+.sync-end-code {
+  color: var(--main-tint);
+  font-size: 1.15em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  unicode-bidi: isolate;
+}
+
 /* What sync means, as info rows that lift a little on hover */
 .sync-facts {
   list-style: none;

@@ -51,6 +51,8 @@ let syncUsed = Date.now();
 let syncStartedAt = 0;
 // Changes waiting for the 1.5 s pause, being encrypted: { promise, ready }
 let syncSealed = null;
+// The code a different device offered, while asking to switch to it
+let syncSwitchCode = '';
 
 // ── The code ──
 
@@ -79,6 +81,8 @@ function syncReadCode(text) {
 }
 
 const syncGroups = code => code.match(/.{1,4}/g).join('-');
+// The last 4 characters: both devices must show the same ones
+const syncEnd = code => (code || '').slice(-4);
 
 // ── Keys and encryption ──
 
@@ -262,7 +266,9 @@ async function syncOnce() {
     await syncReminders(keys, code, pulled.push === true).catch(() => {});
   } catch (err) {
     if (localStorage.getItem('syncCode') !== code) return;
-    setSyncState(err.code === 'offline' ? 'offline' : 'error', err.code || 'server');
+    // Only a failed request is a server problem; anything else broke here
+    if (!(err instanceof SyncError)) setSyncState('error', 'local');
+    else setSyncState(err.code === 'offline' ? 'offline' : 'error', err.code || 'server');
   }
 }
 
@@ -315,10 +321,15 @@ function syncApply(list) {
   tasks = [...list, ...samples];
   selectedIds.forEach(id => { if (!ids.has(id)) selectedIds.delete(id); });
   saveTasks(true);
-  updateOverdueTasks();
-  applyFilterAndSearch();
-  if (selecting) updateActionButtons();
-  checkNotifications();
+  // A drawing problem must not stop the sync or pass for a server error
+  try {
+    updateOverdueTasks();
+    applyFilterAndSearch();
+    if (selecting) updateActionButtons();
+    checkNotifications();
+  } catch (err) {
+    console.error(err);
+  }
 }
 
 // Every change the server doesn't have yet: { id, at, task } or { id, at, gone }
@@ -464,6 +475,11 @@ function syncForgetKeys() {
 // ── Turning it on and off ──
 
 async function syncStart(code) {
+  // Anything waiting belongs to the code being left
+  clearTimeout(syncTimer);
+  clearTimeout(syncPoll);
+  syncTimer = null;
+  syncSealed = null;
   ['syncRev', 'syncKnown', 'syncDeleted', 'syncLast', 'syncOffset', 'syncTimes'].forEach(key => localStorage.removeItem(key));
   localStorage.setItem('syncCode', code);
   syncProblem = '';
@@ -619,7 +635,10 @@ function buildSync() {
           <span data-i18n="sync.codeDevices"></span>
         </p>
         <div class="sync-qr"></div>
+        <!-- The phone camera may open another browser, which is another device -->
+        <p class="sync-note sync-qr-note" data-i18n="sync.qrNote"></p>
         <p class="sync-code" dir="ltr" translate="no"></p>
+        <p class="sync-end"><span data-i18n="sync.endLabel"></span> <bdi class="sync-end-code" dir="ltr"></bdi></p>
         <p class="info-box sync-warn">
           <i data-lucide="triangle-alert" aria-hidden="true"></i>
           <span data-i18n="sync.warn"></span>
@@ -646,6 +665,13 @@ function buildSync() {
           </span>
           <button type="button" class="btn-secondary sync-retry" data-action="retry" data-i18n="sync.retry"></button>
         </div>
+        <div class="info-box sync-check">
+          <i data-lucide="link" aria-hidden="true"></i>
+          <p>
+            <span><span data-i18n="sync.endLabel"></span> <bdi class="sync-end-code" dir="ltr"></bdi></span>
+            <span data-i18n="sync.endSame"></span>
+          </p>
+        </div>
         <ul class="sync-facts">
           <li><i data-lucide="shield-check" aria-hidden="true"></i><span data-i18n="sync.factEncrypted"></span></li>
           <li><i data-lucide="eye" aria-hidden="true"></i><span data-i18n="sync.factAnyone"></span></li>
@@ -654,9 +680,29 @@ function buildSync() {
           <button type="button" class="btn-secondary" data-action="show">
             <i data-lucide="qr-code" aria-hidden="true"></i><span data-i18n="sync.showCode"></span>
           </button>
+          <button type="button" class="btn-secondary" data-action="join">
+            <i data-lucide="log-in" aria-hidden="true"></i><span data-i18n="sync.join"></span>
+          </button>
           <button type="button" class="btn-secondary" data-action="off">
             <i data-lucide="power" aria-hidden="true"></i><span data-i18n="sync.turnOff"></span>
           </button>
+        </div>
+      </div>
+
+      <div class="sync-view" data-view="switch">
+        <p class="sync-lead" data-i18n="sync.switchLead"></p>
+        <div class="info-box sync-check">
+          <i data-lucide="arrow-left-right" aria-hidden="true"></i>
+          <p>
+            <span><span data-i18n="sync.switchNow"></span> <bdi class="sync-end-code" data-for="now" dir="ltr"></bdi></span>
+            <span><span data-i18n="sync.switchNew"></span> <bdi class="sync-end-code" data-for="new" dir="ltr"></bdi></span>
+          </p>
+        </div>
+        <p class="sync-note" data-i18n="sync.switchNote"></p>
+        <p class="sync-error" role="alert"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-action="switch-cancel" data-i18n="sync.cancel"></button>
+          <button type="button" class="btn-main" data-action="switch-go" data-i18n="sync.switch"></button>
         </div>
       </div>
 
@@ -715,6 +761,11 @@ function renderSyncDialog() {
   view.querySelectorAll('[data-action]').forEach(button => { button.disabled = syncBusy && button.dataset.action !== 'back'; });
   syncDialog.setAttribute('aria-busy', String(syncBusy));
 
+  if (syncView === 'switch') {
+    view.querySelector('.sync-error').textContent = syncJoinError ? t(`sync.problem.${syncJoinError}`) : '';
+    view.querySelector('[data-for="now"]').textContent = syncEnd(localStorage.getItem('syncCode'));
+    view.querySelector('[data-for="new"]').textContent = syncEnd(syncSwitchCode);
+  }
   if (syncView === 'off') view.querySelector('.sync-error').textContent = syncJoinError ? t(`sync.problem.${syncJoinError}`) : '';
   if (syncView === 'join') {
     const error = view.querySelector('.sync-error');
@@ -731,10 +782,12 @@ function renderSyncDialog() {
       qr.dataset.lang = currentLang;
     }
     view.querySelector('.sync-code').textContent = syncGroups(syncShownCode);
+    view.querySelector('.sync-end-code').textContent = syncEnd(syncShownCode);
   }
   if (syncView === 'on') {
     const state = syncState === 'off' ? 'syncing' : syncState;
     view.dataset.state = state;
+    view.querySelector('.sync-end-code').textContent = syncEnd(localStorage.getItem('syncCode'));
     const last = Number(localStorage.getItem('syncLast'));
     view.querySelector('.sync-state-title').textContent = t(`sync.state.${state}`);
     view.querySelector('.sync-state-time').textContent = state === 'error' ? t(`sync.problem.${syncProblem || 'server'}`)
@@ -779,7 +832,25 @@ async function syncAction(action) {
       showSyncView('code');
     } catch (err) {
       syncBusy = false;
-      syncJoinError = err.code || 'server';
+      syncJoinError = err instanceof SyncError ? err.code : 'local';
+      renderSyncDialog();
+    }
+    return;
+  }
+  if (action === 'switch-cancel') return showSyncView('on');
+  if (action === 'switch-go') {
+    syncBusy = true;
+    syncJoinError = '';
+    renderSyncDialog();
+    try {
+      const added = await joinSync(syncSwitchCode);
+      syncBusy = false;
+      syncSwitchCode = '';
+      showSyncView('on');
+      showToast(() => added ? t('sync.toast.switched', { count: added }) : t('sync.toast.switchedNone'));
+    } catch (err) {
+      syncBusy = false;
+      syncJoinError = err instanceof SyncError ? (err.code === 'unknown' ? 'wrongCode' : err.code) : 'local';
       renderSyncDialog();
     }
     return;
@@ -793,6 +864,18 @@ async function syncAction(action) {
       input.focus();
       return;
     }
+    // Already syncing: the same code changes nothing, a different one asks first
+    if (syncIsOn()) {
+      input.value = '';
+      if (read.code === localStorage.getItem('syncCode')) {
+        showSyncView('on');
+        showToast(() => t('sync.toast.sameCode'));
+      } else {
+        syncSwitchCode = read.code;
+        showSyncView('switch');
+      }
+      return;
+    }
     syncBusy = true;
     syncJoinError = '';
     renderSyncDialog();
@@ -804,7 +887,7 @@ async function syncAction(action) {
       showToast(() => added ? t('sync.toast.joined', { count: added }) : t('sync.toast.joinedNone'));
     } catch (err) {
       syncBusy = false;
-      syncJoinError = err.code === 'unknown' ? 'wrongCode' : err.code || 'server';
+      syncJoinError = err instanceof SyncError ? (err.code === 'unknown' ? 'wrongCode' : err.code) : 'local';
       renderSyncDialog();
       input.focus();
     }
@@ -866,8 +949,16 @@ function openSync(opener, join = '') {
   syncEl.classList.add('active');
   window.addEventListener('keydown', syncKeydown, true);
   if (join && syncIsOn()) {
-    showSyncView('on');
-    if (localStorage.getItem('syncCode') !== join) showToast(() => t('sync.toast.alreadyOn'));
+    // A code from a scanned link while this device syncs: the same one
+    // changes nothing, a different one asks before switching
+    const read = syncReadCode(join);
+    if (read.code && read.code !== localStorage.getItem('syncCode')) {
+      syncSwitchCode = read.code;
+      showSyncView('switch');
+    } else {
+      showSyncView('on');
+      showToast(() => t(read.code ? 'sync.toast.sameCode' : 'sync.problem.format'));
+    }
     return;
   }
   if (join) {
