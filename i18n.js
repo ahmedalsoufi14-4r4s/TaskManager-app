@@ -171,6 +171,7 @@ const STRINGS = {
     'sync.factCode': 'The code stays on your devices and is never sent in plain form.',
     'sync.factLose': 'If you lose the code, the synced copy can’t be recovered. Your tasks stay on each device.',
     'sync.factAnyone': 'Anyone with the code can see your tasks. Use it only on your own devices.',
+    'sync.factDevices': 'Each browser is its own device, even on the same computer. Turn on sync on the first one only. On every other device or browser, choose “Join with a code”: “Turn on sync” there would start a separate, empty sync.',
     'sync.join': 'Join with a code',
     'sync.turnOn': 'Turn on sync',
     'sync.joinIntro': 'Type the sync code from your other device, or scan its QR code.',
@@ -181,6 +182,7 @@ const STRINGS = {
     'sync.back': 'Back',
     'sync.joinGo': 'Join',
     'sync.codeIntro': 'On your other device, open the menu, choose Sync between devices, then Join with a code. Type this code or scan the QR code with the camera.',
+    'sync.codeDevices': 'Each browser counts as a separate device. On the other one, choose “Join with a code”, not “Turn on sync”.',
     'sync.warn': 'Keep this code safe and private. Anyone with it can see your tasks, and if you lose it, the synced copy can’t be recovered.',
     'sync.copy': 'Copy code',
     'sync.done': 'Done',
@@ -401,11 +403,26 @@ const STRINGS = {
     'menu.language': 'Language',
     'menu.notifications': 'Notifications',
     'menu.defaultReminder': 'Default reminder',
-    'menu.notificationsHint': 'Reminders arrive even when the app is closed. Only their times and your browser’s push address are stored on the server. On a computer, the browser must be running for reminders to arrive; the app itself can be closed.',
+    'menu.notificationsHint': 'Reminders arrive even when the app is closed, with sync on also for tasks added on your other devices. Only their times and your browser’s push address are stored on the server. On a computer, the browser must be running for reminders to arrive; the app itself can be closed.',
     'menu.notifPush.ios': 'On iPhone and iPad, add the app to your Home Screen (Share, then Add to Home Screen) and open it from there to get reminders while it’s closed. Until then they only arrive while it’s open.',
     'menu.notifPush.brave': 'Brave is blocking reminders while the app is closed. In Brave’s Settings, under Privacy and security, turn on “Use Google services for push messaging”, then turn notifications off and on here. Until then they only arrive while the app is open.',
     'menu.notifPush.unsupported': 'This browser can’t get reminders while the app is closed, so they only arrive while it’s open.',
     'menu.notifPush.failed': 'Couldn’t reach the server to set up reminders for when the app is closed, so for now they only arrive while it’s open. It tries again the next time you open the app.',
+    'push.permission': 'Permission',
+    'push.permission.granted': 'Allowed',
+    'push.permission.denied': 'Blocked',
+    'push.permission.default': 'Not asked yet',
+    'push.permission.unsupported': 'Not available',
+    'push.background': 'Reminders with the app closed',
+    'push.on': 'On',
+    'push.off': 'Off',
+    'push.reason.on': 'All set. To check, send a test reminder and close the app.',
+    'push.reason.off': 'Turn on Notifications above.',
+    'push.reason.wait': 'Setting up…',
+    'push.reason.blocked': 'Notifications are blocked for this site. Open the site settings (the icon next to the address), set Notifications to Allow, reload the page, then turn on Notifications here.',
+    'push.test': 'Send a test reminder',
+    'push.testSet': 'A test reminder is set for {time}. Close the app now: it should arrive within a minute.',
+    'push.testFailed': 'Couldn’t reach the server. Check your connection and try again.',
     'menu.smartSearch': 'Smart search',
     'menu.ai': 'AI features',
     'menu.aiHint': 'Quick add, suggestions and Plan my day send the text you type to Claude, Anthropic’s AI, to process it. When your browser can’t turn speech into text itself, your voice recording is sent to Cloudflare to turn it into text.',
@@ -449,6 +466,8 @@ const STRINGS = {
     'notify.overdue': 'Overdue · {date}',
     'notify.complete': 'Complete',
     'notify.snooze': 'Snooze {amount}',
+    'notify.testTitle': 'Test reminder',
+    'notify.testBody': 'Reminders with the app closed work on this device.',
 
     // Reminders: how long before the deadline a task notifies
     'field.reminder': 'Reminder',
@@ -883,6 +902,7 @@ const STRINGS = {
     'tip.prefReminder': 'How long before the deadline new tasks remind you.',
     'tip.prefTips': 'Show a tip when you hover or press and hold something.',
     'tip.notifSettings': 'See how to allow notifications in your browser.',
+    'tip.testReminder': 'The server sends a real reminder in about a minute, so you can check it arrives with the app closed.',
     'tip.export': 'Get a report of your tasks to read or print.',
     'tip.backup': 'Save all your tasks in a file you can keep.',
     'tip.restore': 'Load your tasks back from a backup file.',
@@ -1081,6 +1101,7 @@ const STRINGS = {
     'sync.factCode': 'يبقى الرمز على أجهزتك ولا يُرسَل أبدًا كما هو.',
     'sync.factLose': 'إذا أضعت الرمز فلا يمكن استرجاع النسخة المتزامنة، وتبقى مهامك على كل جهاز.',
     'sync.factAnyone': 'كل من لديه الرمز يستطيع رؤية مهامك، فلا تستخدمه إلا على أجهزتك.',
+    'sync.factDevices': 'كل متصفح جهاز مستقل، حتى على الحاسوب نفسه. شغّل المزامنة على الجهاز الأول فقط، وعلى كل جهاز أو متصفح آخر اختر «الانضمام برمز»: فاختيار «تشغيل المزامنة» هناك يبدأ مزامنة منفصلة فارغة.',
     'sync.join': 'الانضمام برمز',
     'sync.turnOn': 'تشغيل المزامنة',
     'sync.joinIntro': 'اكتب رمز المزامنة من جهازك الآخر، أو امسح رمز QR الخاص به.',
@@ -1091,6 +1112,7 @@ const STRINGS = {
     'sync.back': 'رجوع',
     'sync.joinGo': 'انضمام',
     'sync.codeIntro': 'على جهازك الآخر، افتح القائمة واختر «المزامنة بين الأجهزة» ثم «الانضمام برمز». اكتب هذا الرمز أو امسح رمز QR بالكاميرا.',
+    'sync.codeDevices': 'كل متصفح يُعدّ جهازًا منفصلًا. على الجهاز الآخر اختر «الانضمام برمز» لا «تشغيل المزامنة».',
     'sync.warn': 'احفظ هذا الرمز في مكان آمن ولا تشاركه. كل من لديه الرمز يستطيع رؤية مهامك، وإذا أضعته فلا يمكن استرجاع النسخة المتزامنة.',
     'sync.copy': 'نسخ الرمز',
     'sync.done': 'تم',
@@ -1335,11 +1357,26 @@ const STRINGS = {
     'menu.language': 'اللغة',
     'menu.notifications': 'الإشعارات',
     'menu.defaultReminder': 'التذكير الافتراضي',
-    'menu.notificationsHint': 'تصل التذكيرات حتى والتطبيق مغلق. لا يُحفظ على الخادم إلا مواعيدها وعنوان الإشعارات الخاص بمتصفحك. على الحاسوب يجب أن يكون المتصفح قيد التشغيل لتصل التذكيرات، أما التطبيق نفسه فيمكن إغلاقه.',
+    'menu.notificationsHint': 'تصل التذكيرات حتى والتطبيق مغلق، ومع المزامنة تصل أيضًا للمهام المضافة على أجهزتك الأخرى. لا يُحفظ على الخادم إلا مواعيدها وعنوان الإشعارات الخاص بمتصفحك. على الحاسوب يجب أن يكون المتصفح قيد التشغيل لتصل التذكيرات، أما التطبيق نفسه فيمكن إغلاقه.',
     'menu.notifPush.ios': 'على iPhone وiPad، أضف التطبيق إلى الشاشة الرئيسية (مشاركة ثم «إضافة إلى الشاشة الرئيسية») وافتحه من هناك لتصلك التذكيرات وهو مغلق. حتى ذلك الحين لا تصل إلا والتطبيق مفتوح.',
     'menu.notifPush.brave': 'يمنع Brave وصول التذكيرات والتطبيق مغلق. من إعدادات Brave، ضمن الخصوصية والأمان، فعّل «Use Google services for push messaging»، ثم أوقف الإشعارات هنا وشغّلها من جديد. حتى ذلك الحين لا تصل التذكيرات إلا والتطبيق مفتوح.',
     'menu.notifPush.unsupported': 'لا يستطيع هذا المتصفح استقبال التذكيرات والتطبيق مغلق، لذا لا تصل إلا وهو مفتوح.',
     'menu.notifPush.failed': 'تعذّر الوصول إلى الخادم لإعداد التذكيرات والتطبيق مغلق، لذا لا تصل حاليًا إلا وهو مفتوح. ستُعاد المحاولة عند فتح التطبيق في المرة القادمة.',
+    'push.permission': 'الإذن',
+    'push.permission.granted': 'مسموح',
+    'push.permission.denied': 'محظور',
+    'push.permission.default': 'لم يُطلب بعد',
+    'push.permission.unsupported': 'غير متاح',
+    'push.background': 'التذكيرات والتطبيق مغلق',
+    'push.on': 'تعمل',
+    'push.off': 'متوقفة',
+    'push.reason.on': 'كل شيء جاهز. للتأكد، أرسل تذكيرًا تجريبيًا وأغلق التطبيق.',
+    'push.reason.off': 'فعّل الإشعارات أعلاه.',
+    'push.reason.wait': 'جارٍ الإعداد…',
+    'push.reason.blocked': 'الإشعارات محظورة لهذا الموقع. افتح إعدادات الموقع (الرمز بجانب العنوان)، واجعل الإشعارات «سماح»، ثم أعد تحميل الصفحة وفعّل الإشعارات هنا.',
+    'push.test': 'إرسال تذكير تجريبي',
+    'push.testSet': 'ضُبط تذكير تجريبي عند {time}. أغلق التطبيق الآن، وسيصل خلال دقيقة تقريبًا.',
+    'push.testFailed': 'تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.',
     'menu.smartSearch': 'البحث الذكي',
     'menu.ai': 'ميزات الذكاء الاصطناعي',
     'menu.aiHint': 'ترسل الإضافة السريعة والاقتراحات وخطة اليوم النص الذي تكتبه إلى كلود، الذكاء الاصطناعي من أنثروبيك، لمعالجته. وإذا لم يستطع متصفحك تحويل الكلام إلى نص بنفسه، يُرسَل تسجيل صوتك إلى كلاودفلير لتحويله إلى نص.',
@@ -1390,6 +1427,8 @@ const STRINGS = {
     'notify.overdue': 'متأخرة · {date}',
     'notify.complete': 'إنجاز',
     'notify.snooze': 'تأجيل {amount}',
+    'notify.testTitle': 'تذكير تجريبي',
+    'notify.testBody': 'التذكيرات والتطبيق مغلق تعمل على هذا الجهاز.',
 
     'field.reminder': 'التذكير',
     'field.repeat': 'التكرار',
@@ -1828,6 +1867,7 @@ const STRINGS = {
     'tip.prefReminder': 'كم قبل الموعد تذكّرك المهام الجديدة.',
     'tip.prefTips': 'اعرض تلميحًا عندما تمرّر المؤشر أو تضغط مطولًا على شيء.',
     'tip.notifSettings': 'اعرف كيف تسمح بالإشعارات في متصفحك.',
+    'tip.testReminder': 'يرسل الخادم تذكيرًا حقيقيًا خلال دقيقة تقريبًا، لتتأكد أنه يصل والتطبيق مغلق.',
     'tip.export': 'احصل على تقرير بمهامك لتقرأه أو تطبعه.',
     'tip.backup': 'احفظ كل مهامك في ملف يمكنك الاحتفاظ به.',
     'tip.restore': 'استعد مهامك من ملف نسخة احتياطية.',
@@ -1951,25 +1991,5 @@ function translatePage() {
     document.querySelectorAll(`[data-${data.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}]`).forEach(el => {
       el.setAttribute(attr, t(el.dataset[data]));
     });
-  });
-}
-
-// Typed dates follow the browser's own order in English: month first
-// (MM/DD/YYYY) where the browser writes dates that way, day first
-// otherwise. Arabic is always day first. The four texts that name the
-// order change with it.
-const MONTH_FIRST = (() => {
-  try {
-    const order = new Intl.DateTimeFormat(navigator.language).formatToParts(new Date(2026, 10, 25))
-      .filter(part => ['day', 'month', 'year'].includes(part.type));
-    return order[0].type === 'month';
-  } catch {
-    return false;
-  }
-})();
-const dateMonthFirst = () => MONTH_FIRST && currentLang === 'en';
-if (MONTH_FIRST) {
-  ['field.date', 'field.datePlaceholder', 'error.dateFormat', 'guide.date.text'].forEach(key => {
-    STRINGS.en[key] = STRINGS.en[key].replace('DD/MM/YYYY', 'MM/DD/YYYY');
   });
 }

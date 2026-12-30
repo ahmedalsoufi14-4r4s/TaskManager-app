@@ -664,6 +664,20 @@
             <select id="pref-reminder"></select>
           </div>
 
+          <!-- Whether reminders come with the app closed, why not and the fix, and a real test push -->
+          <div class="info-box push-status" id="push-status" role="status">
+            <i data-lucide="bell-ring" aria-hidden="true"></i>
+            <div class="push-status-body">
+              <dl class="push-status-list">
+                <div><dt data-i18n="push.permission"></dt><dd id="push-permission"></dd></div>
+                <div><dt data-i18n="push.background"></dt><dd id="push-background"></dd></div>
+              </dl>
+              <p class="push-reason" id="push-reason"></p>
+            </div>
+          </div>
+          <button class="btn-secondary full-width" id="btn-test-reminder" data-i18n="push.test" aria-describedby="push-test-note"></button>
+          <p class="pref-hint push-test-note" id="push-test-note" role="status"></p>
+
           <button class="btn-secondary full-width" id="btn-notif-settings" data-i18n="menu.notificationSettings"></button>
         </section>
 

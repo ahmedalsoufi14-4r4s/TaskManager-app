@@ -24,9 +24,16 @@ TRANSCRIBE_CAP = "300"
 # Sync between devices (src/sync.js): requests per IP per minute, requests
 # and task rows written for everyone per day (D1's free plan allows 100,000
 # rows written a day; a task row with its indexes is about 4), and the most
-# one sync code may store
+# one sync code may store.
+# The app pulls every 15 s while open and used, every 60 s after 5 minutes
+# without use, and not at all while hidden: about 240 an hour in use, 60
+# idle. A phone (30 min a day) makes about 150 a day, a laptop with the app
+# open 8 hours about 700. 50,000 a day is about 55 such pairs, and keeps
+# the free plan's 100,000 Worker requests and 100,000 Durable Object
+# requests and writes a day: 50,000 sync + 20,000 push + 600 AI and voice
+# + 1,440 cron runs, and at most one more Guard write per sync push.
 SYNC_PER_MINUTE = "60"
-SYNC_DAILY_CAP = "20000"
+SYNC_DAILY_CAP = "50000"
 SYNC_WRITE_CAP = "20000"
 SYNC_SPACE_BYTES = "3000000"
 SYNC_SPACE_ITEMS = "5000"

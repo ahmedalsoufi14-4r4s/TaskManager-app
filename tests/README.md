@@ -60,7 +60,8 @@ node test15.mjs                 # long suites take parts, listed in the comment 
 | `test18.mjs` | The Week and Month calendar views, drag and drop, keyboard moves |
 | `test19.mjs` | Tooltips: a tip for every control in both languages, hover, focus, long press, Help mode, the Show tips switch, screen edges, right to left |
 | `test20.mjs` | Reminders while the app is closed (Web Push): the `/push` routes and the cron run against a local Worker and D1 with a stand-in push service, the cron's CPU time, and the app with a mocked push subscription (closed app, never twice, Complete, Snooze, turn off, reasons it can't) |
-| `test21.mjs` | Release checks for 1.0: the new name (header at 320 px, files, old backups), the Content Security Policy (no violation across the features, framing), the privacy page and About in both languages, the form's discard question and "Task added" message, message timing, date order by browser locale, manifest, shortcuts and icons, the per-IP daily cap (the Guard run in Node) and its messages, and small layout fixes |
+| `test21.mjs` | Release checks for 1.0: the new name (header at 320 px, files, old backups), the Content Security Policy (no violation across the features, framing), the privacy page and About in both languages, the form's discard question and "Task added" message, message timing, DD/MM/YYYY in US and UK browsers alike, manifest, shortcuts and icons, the per-IP daily cap (the Guard run in Node) and its messages, and small layout fixes |
+| `test22.mjs` | Sync and reminders across devices, with two browser contexts, the local Worker on HTTPS and a stand-in push service: a change shows on the other device in under 20 s, the pull pace (15 s, 60 s idle, none hidden, at once when shown or focused), changes sent when the app is left within the 1.5 s wait, a reminder for a task added on the laptop reaching the closed phone (none for tasks completed or deleted there), the status under Notifications and Send a test reminder, the sync dialog's device note, the privacy page, and the service worker keeping other sites' caches |
 | `test-pwa.mjs` | Offline use, the service worker, updates and the manifest |
 | `worker-unit.mjs`, `transcribe-unit.mjs` | The Worker's own logic with made-up answers, no network |
 | `worker-check.mjs` | The Worker's guards (origin, sizes, rate limits) against a running Worker |
@@ -74,7 +75,7 @@ node test15.mjs                 # long suites take parts, listed in the comment 
 | `lib.mjs`, `run.mjs`, `serve.mjs` | Shared helpers, the runner and the static server |
 | `audio/` | Two short recordings used by the voice tests |
 
-`node run.mjs full` runs every numbered suite (`test.mjs` to `test19.mjs`) and `test-pwa.mjs`. The Worker checks, the real model, the real API evals and Lighthouse are run by hand because they need a running Worker, a 138 MB download, the live API or the live site.
+`node run.mjs full` runs every numbered suite (`test.mjs` to `test22.mjs`) and `test-pwa.mjs`. The Worker checks, the real model, the real API evals and Lighthouse are run by hand because they need a running Worker, a 138 MB download, the live API or the live site.
 
 ## How the tests are written
 

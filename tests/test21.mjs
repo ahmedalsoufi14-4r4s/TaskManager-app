@@ -387,7 +387,8 @@ if (run('toast')) {
 
 // ── Date order ──
 if (run('dates')) {
-  for (const [locale, lang, order, ph] of [['en-GB', 'en', 'dmy', 'DD/MM/YYYY'], ['en-US', 'en', 'mdy', 'MM/DD/YYYY'], ['en-US', 'ar', 'dmy', null], ['ar-SA', 'ar', 'dmy', null]]) {
+  // Always day first: a US browser reads and shows dates like a UK one
+  for (const [locale, lang, order, ph] of [['en-GB', 'en', 'dmy', 'DD/MM/YYYY'], ['en-US', 'en', 'dmy', 'DD/MM/YYYY'], ['en-US', 'ar', 'dmy', null], ['ar-SA', 'ar', 'dmy', null]]) {
     const { context, page } = await open({ locale, lang, seed: [] });
     await page.click('#btn-add');
     await page.waitForSelector('#modal-overlay.active');

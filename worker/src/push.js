@@ -6,12 +6,16 @@
 // reminder due; the app's service worker then finds the due reminders on
 // the device and shows them. Stored in D1 (migrations/0002_push.sql).
 //   POST /push/subscribe   { endpoint }               -> { device, token }
-//   POST /push/schedule    { device, token, times }   -> { ok, count }
+//   POST /push/schedule    { device, token, times, space } -> { ok, count }
 //   POST /push/unsubscribe { device, token }          -> { ok }
 // times are minutes since 1970 (UTC): each reminder's time, rounded up.
+// space is the device's sync space ID while sync is on (null when off): the
+// device then also gets a push at the space's reminder times (sync.js), for
+// tasks added on another device.
 
 const DEVICE = /^[0-9a-f]{32}$/;
 const TOKEN = /^[0-9a-f]{64}$/;
+const SPACE = /^[0-9a-f]{64}$/;
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 // Times more than this far ahead are refused, and a device whose schedule
@@ -63,13 +67,14 @@ export function checkPush(path, data, env) {
 
   const { reminders } = pushLimits(env);
   if (!Array.isArray(data.times)) return { error: 'bad_request' };
+  if (data.space !== undefined && data.space !== null && (typeof data.space !== 'string' || !SPACE.test(data.space))) return { error: 'bad_request' };
   if (data.times.length > reminders) return { error: 'too_many' };
   const now = Math.floor(Date.now() / MINUTE);
   for (const time of data.times) {
     if (!Number.isSafeInteger(time) || time < now - 1440 || time > now + AHEAD) return { error: 'bad_request' };
   }
   const times = [...new Set(data.times)].sort((a, b) => a - b);
-  return { input: { device: data.device, token: data.token, times } };
+  return { input: { device: data.device, token: data.token, times, space: data.space || null } };
 }
 
 const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -101,8 +106,8 @@ export async function runPush(path, input, env) {
     return result.meta.changes ? [200, { ok: true }] : [404, { error: 'unknown' }];
   }
   // Replaces the whole schedule: one row written
-  const result = await db.prepare('UPDATE push_devices SET times = ?, next = ?, seen = ? WHERE id = ? AND token = ?')
-    .bind(JSON.stringify(input.times), input.times[0] ?? null, now, input.device, token).run();
+  const result = await db.prepare('UPDATE push_devices SET times = ?, next = ?, space = ?, seen = ? WHERE id = ? AND token = ?')
+    .bind(JSON.stringify(input.times), input.times[0] ?? null, input.space, now, input.device, token).run();
   return result.meta.changes ? [200, { ok: true, count: input.times.length }] : [404, { error: 'unknown' }];
 }
 
@@ -161,6 +166,12 @@ async function sendPush(endpoint, env, now) {
   }
 }
 
+// Times due for over an hour (the push service was busy) are dropped unsent
+const isStale = (times, minute) => !times.some(time => time <= minute && time > minute - RETRY_MINUTES);
+// Busy or unreachable: tried again next minute, for up to an hour.
+// Refused for another reason (a bad request): not tried again.
+const shouldRetry = status => status === 0 || status === 429 || status >= 500;
+
 export async function sendDuePushes(env, now) {
   const db = env.SYNC_DB;
   if (!db || !env.VAPID_PRIVATE_JWK || !env.VAPID_PUBLIC_KEY) return null;
@@ -169,29 +180,65 @@ export async function sendDuePushes(env, now) {
   const { results } = await db.prepare('SELECT id, endpoint, times FROM push_devices WHERE next <= ? ORDER BY next LIMIT ?')
     .bind(minute, batch + 1).all();
   const rows = results.slice(0, batch);
-  const counts = { due: rows.length, sent: 0, gone: 0, failed: 0, stale: 0, more: results.length > batch };
+  // Device ID -> its push address: one push each, even when its own
+  // schedule and its space are due in the same minute
+  const targets = new Map(rows.map(row => [row.id, row.endpoint]));
+  let more = results.length > batch;
+
+  // Sync spaces with a reminder due: every device of the space, while
+  // they fit in this run; the rest go the next minute
+  const spaces = [];
+  if (targets.size < batch) {
+    const due = (await db.prepare('SELECT id, times FROM spaces WHERE next <= ? ORDER BY next LIMIT ?').bind(minute, batch).all()).results;
+    const members = due.length ? (await db.prepare('SELECT id, endpoint, space FROM push_devices WHERE space IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(due.map(space => space.id))).all()).results : [];
+    for (const space of due) {
+      const stale = isStale(JSON.parse(space.times), minute);
+      const list = stale ? [] : members.filter(member => member.space === space.id);
+      const fresh = list.filter(member => !targets.has(member.id));
+      if (targets.size && targets.size + fresh.length > batch) {
+        more = true;
+        break;
+      }
+      fresh.slice(0, batch).forEach(member => targets.set(member.id, member.endpoint));
+      spaces.push({ ...space, stale, members: list.map(member => member.id) });
+    }
+  }
+
+  const counts = { due: rows.length, spaces: spaces.length, sent: 0, gone: 0, failed: 0, stale: 0, more };
   const steps = [];
-  await Promise.all(rows.map(async row => {
-    const times = JSON.parse(row.times);
-    // Due for over an hour (the push service was busy): dropped unsent
-    const stale = !times.some(time => time <= minute && time > minute - RETRY_MINUTES);
-    const status = stale ? 400 : await sendPush(row.endpoint, env, now);
+  // Stale own schedules get no push
+  const statusOf = new Map();
+  await Promise.all([...targets].map(async ([id, endpoint]) => {
+    const own = rows.find(row => row.id === id);
+    const onlyStale = own && isStale(JSON.parse(own.times), minute) && !spaces.some(space => space.members.includes(id));
+    const status = onlyStale ? 400 : await sendPush(endpoint, env, now);
+    statusOf.set(id, status);
     // The browser dropped the subscription: the device goes
     if (status === 404 || status === 410) {
       counts.gone += 1;
-      steps.push(db.prepare('DELETE FROM push_devices WHERE id = ?').bind(row.id));
+      steps.push(db.prepare('DELETE FROM push_devices WHERE id = ?').bind(id));
       return;
     }
+    counts[status >= 200 && status < 300 ? 'sent' : onlyStale ? 'stale' : 'failed'] += 1;
+  }));
+  rows.forEach(row => {
+    const status = statusOf.get(row.id);
+    if (status === 404 || status === 410) return;
     const sent = status >= 200 && status < 300;
-    // Busy or unreachable: tried again next minute, for up to an hour.
-    // Refused for another reason (a bad request): not tried again.
-    const retry = !sent && (status === 0 || status === 429 || status >= 500);
-    counts[sent ? 'sent' : stale ? 'stale' : 'failed'] += 1;
-    const left = times.filter(time => time > (retry ? minute - RETRY_MINUTES : minute));
+    const retry = !sent && !isStale(JSON.parse(row.times), minute) && shouldRetry(status);
+    const left = JSON.parse(row.times).filter(time => time > (retry ? minute - RETRY_MINUTES : minute));
     // Only if the app hasn't replaced the schedule meanwhile
     steps.push(db.prepare('UPDATE push_devices SET times = ?, next = ? WHERE id = ? AND times = ?')
       .bind(JSON.stringify(left), left[0] ?? null, row.id, row.times));
-  }));
+  });
+  spaces.forEach(space => {
+    // Kept for the next minute if a device of the space should get it again
+    const retry = !space.stale && space.members.some(id => shouldRetry(statusOf.get(id)));
+    const left = JSON.parse(space.times).filter(time => time > (retry ? minute - RETRY_MINUTES : minute));
+    steps.push(db.prepare('UPDATE spaces SET times = ?, next = ? WHERE id = ? AND times = ?')
+      .bind(JSON.stringify(left), left[0] ?? null, space.id, space.times));
+  });
   // Once an hour, devices whose schedule nobody updated for 60 days go
   if (minute % 60 === 0) steps.push(db.prepare('DELETE FROM push_devices WHERE seen < ?').bind(now - KEEP_DEVICE));
   if (steps.length) await db.batch(steps);

@@ -768,7 +768,7 @@ if (run('guide')) {
   check('guide: the Arabic reminders sentence is the new one', helpAr.notifications.includes('والتطبيق مغلق') && !helpAr.notifications.includes('لعدم وجود خادم'), helpAr.notifications);
   await off.page.keyboard.press('Escape');
   await calm(off.page, 300);
-  check('guide: the Arabic menu hint for reminders is the new sentence', await off.page.textContent('#notif-hint') === 'تصل التذكيرات حتى والتطبيق مغلق. لا يُحفظ على الخادم إلا مواعيدها وعنوان الإشعارات الخاص بمتصفحك. على الحاسوب يجب أن يكون المتصفح قيد التشغيل لتصل التذكيرات، أما التطبيق نفسه فيمكن إغلاقه.');
+  check('guide: the Arabic menu hint for reminders is the new sentence', await off.page.textContent('#notif-hint') === await off.page.evaluate(() => STRINGS.ar['menu.notificationsHint']) && (await off.page.textContent('#notif-hint')).startsWith('تصل التذكيرات حتى والتطبيق مغلق'));
   await off.context.close();
 }
 

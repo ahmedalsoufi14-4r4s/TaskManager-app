@@ -70,6 +70,12 @@
   color: var(--muted);
 }
 
+/* Each browser is its own device: the note that the second one joins */
+.sync-devices {
+  margin: 0;
+  font-size: 14px;
+}
+
 /* What sync means, as info rows that lift a little on hover */
 .sync-facts {
   list-style: none;

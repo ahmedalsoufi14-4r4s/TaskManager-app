@@ -3798,6 +3798,43 @@ html:not(.speech) .ai-mic {
   animation: bob 0.9s ease-in-out;
 }
 
+/* Background reminders in the menu: permission, on or off, why not and
+   the fix. The values are words, so no colour carries the state. */
+.push-status-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.push-status-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.push-status-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.push-status-list dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: end;
+}
+
+.push-reason,
+.push-test-note {
+  margin: 0;
+}
+
+.push-test-note:empty {
+  display: none;
+}
+
 /* Privacy line: on the welcome card and at the top of the menu */
 .welcome-privacy {
   align-self: stretch;

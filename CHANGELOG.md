@@ -2,7 +2,7 @@
 
 All notable changes to Awwal (أول بأول). The repository, web address, storage keys and Worker keep the old name, Task Manager, so nobody loses data.
 
-## [1.0.0] - 2026-12-29
+## [1.0.0] - 2026-12-30
 
 First public release.
 
@@ -14,12 +14,16 @@ First public release.
 - Store-ready install: stable id, categories, shortcuts (New task, Calendar), screenshots for desktop and phone, and separate maskable icons.
 - The progress card says "See your stats", so it is clear that it opens Statistics.
 - Help in the empty state, and a short "Options" label under the icon in the quick add bar on phones.
+- Reminders for tasks added on another device: with sync on, a closed phone gets the reminder for a task added on the laptop. Its service worker fetches the encrypted changes and decrypts them on the device; the server still sees only times. Tasks completed or deleted on another device never notify.
+- Send a test reminder under Notifications: a real push in about a minute. Next to it, the permission, whether reminders come with the app closed, and the reason and fix when they don't (Brave setting, iPhone Home Screen, blocked permission).
+- The sync dialog explains that each browser is its own device, and that the second one uses "Join with a code".
 
 ### Changed
 - Closing the task form with unsaved changes asks first (Keep editing or Discard).
 - Saving a new task from the form says "Task added" with Undo and Edit, like the quick add bar.
 - Messages wait while the pointer is over them or a button in them has focus, and last longer when they have Undo.
-- Typed dates follow the browser's date order in English (MM/DD/YYYY where the browser uses it); Arabic stays day first.
+- Sync is faster: every 15 seconds while the app is in use, every 60 seconds after 5 quiet minutes, at once when the app is shown again or focused, and not at all while it is hidden.
+- Dates are always DD/MM/YYYY in the form and "17 Oct 2026, 3:00 PM" everywhere else, the same in every browser.
 - An impossible time such as 25:00 is flagged as soon as you leave the field; the time field shows AM/PM or ص/م the same in both languages.
 - The welcome card asks one question (sample tasks). AI features are turned on in the menu, with their explanation.
 - Export report and backup files are named `awwal-report.txt` and `awwal-backup.json`.
@@ -30,4 +34,6 @@ First public release.
 - A page framed by another site hides itself.
 
 ### Fixed
+- A change made just before the app is hidden or closed is no longer left behind: it is sent at once.
+- The service worker deletes only its own old caches, never those of other sites on the same github.io address.
 - The round Add task button no longer covers the last button of the empty state on a phone.

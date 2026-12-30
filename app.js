@@ -825,11 +825,11 @@ function toDatetimeValue(d) {
   return `${toDateValue(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// "YYYY-MM-DD" to "DD/MM/YYYY" (month first where the browser's date order
-// is, in English)
+// "YYYY-MM-DD" to "DD/MM/YYYY", always day first, whatever the browser's
+// region
 function toDateText(value) {
   const [year, month, day] = value.split('-');
-  return formatDigits(dateMonthFirst() ? `${month}/${day}/${year}` : `${day}/${month}/${year}`);
+  return formatDigits(`${day}/${month}/${year}`);
 }
 
 // "HH:MM" (24-hour) to "3:00 PM"
@@ -852,8 +852,7 @@ function parseDateText(text) {
   if (!value) return null;
   const m = value.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/) || value.match(/^(\d{2})(\d{2})(\d{4})$/);
   if (!m) return { error: () => t('error.dateFormat') };
-  const [first, second, year] = m.slice(1, 4).map(Number);
-  const [day, month] = dateMonthFirst() ? [second, first] : [first, second];
+  const [day, month, year] = m.slice(1, 4).map(Number);
   if (year < 1900) return { error: () => t('error.year', { min: 1900 }) };
   if (month < 1 || month > 12) {
     return { error: () => t('error.month', { from: formatDigits('01'), to: 12 }) };
@@ -3333,13 +3332,61 @@ function setPushStatus(status) {
   showNotifHint();
 }
 
-// The menu says whether reminders come while the app is closed, or why not
+// The menu says what notifications do, and in the box under them whether
+// reminders come while the app is closed, or why not and what to do
 function showNotifHint() {
-  const reason = pushBlocker() === 'ios' ? 'ios' : notificationState() === 'on' ? pushStatus : '';
-  const key = reason && reason !== 'on' ? `menu.notifPush.${reason}` : 'menu.notificationsHint';
-  notifHint.dataset.i18n = key;
-  notifHint.textContent = t(key);
+  notifHint.dataset.i18n = 'menu.notificationsHint';
+  notifHint.textContent = t('menu.notificationsHint');
+  renderPushStatus();
 }
+
+// Why reminders don't come with the app closed, or 'on'
+function pushReason() {
+  if (pushBlocker() === 'ios') return 'ios';
+  const state = notificationState();
+  if (state === 'unsupported' || state === 'blocked' || state === 'off') return state;
+  return pushStatus || 'wait';
+}
+
+function setText(el, key) {
+  el.dataset.i18n = key;
+  el.textContent = t(key);
+}
+
+function renderPushStatus() {
+  const permission = 'Notification' in window ? Notification.permission : 'unsupported';
+  const reason = pushReason();
+  setText(document.getElementById('push-permission'), `push.permission.${permission}`);
+  setText(document.getElementById('push-background'), reason === 'on' ? 'push.on' : 'push.off');
+  setText(document.getElementById('push-reason'), ['ios', 'brave', 'failed'].includes(reason) ? `menu.notifPush.${reason}`
+    : reason === 'unsupported' ? 'menu.notifPush.unsupported' : `push.reason.${reason}`);
+  document.getElementById('btn-test-reminder').disabled = reason !== 'on';
+}
+
+// Send a test reminder: a real push from the server in the next minute (at
+// least 30 s away, time to close the app). The service worker shows it.
+document.getElementById('btn-test-reminder').addEventListener('click', async (e) => {
+  const button = e.currentTarget;
+  const note = document.getElementById('push-test-note');
+  button.disabled = true;
+  const minute = Math.ceil((Date.now() + 30000) / 60000);
+  let ok = false;
+  try {
+    await editReminders(['test'], d => { d.test = minute; });
+    await sendReminderTimes(true);
+    const { sent } = await readReminders(['sent']);
+    ok = !!sent && JSON.parse(sent)[0].includes(minute);
+  } catch {}
+  if (!ok) reminderStore(['test'], d => { d.test = undefined; });
+  const at = new Date(minute * 60000);
+  note.textContent = ok ? t('push.testSet', { time: formatClock(at.getHours(), at.getMinutes()) }) : t('push.testFailed');
+  renderPushStatus();
+});
+
+// Permission changed in the browser's site settings
+navigator.permissions?.query({ name: 'notifications' })
+  .then(status => { status.onchange = () => showNotifHint(); })
+  .catch(() => {});
 
 // One change at a time, so turning off and on quickly ends right
 function pushStep(step) {
@@ -3366,6 +3413,9 @@ function startBackgroundReminders() {
       mirrored = '';
       await mirrorReminders(true);
       setPushStatus(await subscribePush(await swReady()));
+      // With sync on, the service worker gets the space's keys and this
+      // device joins the space's reminders (sync.js)
+      if (syncIsOn()) window.runSync?.();
     } catch {
       setPushStatus('failed');
     }
@@ -3384,8 +3434,11 @@ function stopBackgroundReminders() {
 }
 
 // The copy the service worker reads: open tasks with a reminder, and the
-// language. Written a moment after changes; then the reminder times go to
-// the server if they changed.
+// language. With sync on, also the change time of every task and deletion,
+// and the server's counter the tasks are up to date with, so the service
+// worker can apply later changes from other devices (sync.js adds the
+// keys). Written a moment after changes; then the reminder times go to the
+// server if they changed.
 let mirrorTimer = null;
 let mirrored = '';
 
@@ -3397,11 +3450,21 @@ function mirrorReminders(now = false) {
     return Promise.resolve();
   }
   const items = tasks.filter(task => !task.completed && !task.sample).map(reminderItem).filter(Boolean);
-  const copy = JSON.stringify([items, currentLang]);
+  const synced = syncIsOn();
+  const stamps = synced ? { ...JSON.parse(localStorage.getItem('syncDeleted') || '{}') } : null;
+  if (synced) tasks.forEach(task => { if (!task.sample && Number.isFinite(task.updatedAt)) stamps[task.id] = task.updatedAt; });
+  const rev = synced ? Number(localStorage.getItem('syncRev')) || 0 : null;
+  const copy = JSON.stringify([items, currentLang, stamps, rev]);
   const write = copy === mirrored ? Promise.resolve()
-    : reminderStore(['tasks', 'lang'], d => {
+    : reminderStore(['tasks', 'lang', 'stamps', 'sync'], d => {
       d.tasks = items;
       d.lang = currentLang;
+      if (synced && d.sync) {
+        d.stamps = stamps;
+        d.sync = { ...d.sync, rev };
+      } else if (!synced) {
+        d.stamps = d.sync = undefined;
+      }
     }).then(() => { mirrored = copy; });
   return write.then(() => pushStatus === 'on' ? sendReminderTimes() : null).catch(() => {});
 }
@@ -3447,7 +3510,10 @@ if ('serviceWorker' in navigator) {
   });
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') loadReminderState();
+  if (document.visibilityState === 'visible') {
+    loadReminderState();
+    showNotifHint();
+  }
 });
 
 document.getElementById('btn-notif-settings').addEventListener('click', () => {

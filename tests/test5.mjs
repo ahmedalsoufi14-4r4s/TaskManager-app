@@ -328,7 +328,7 @@ for (const [now, key, expect] of [
   await context.close();
 }
 
-// ── US and UK browsers look the same, except the order in the date field ──
+// ── US and UK browsers look the same, the date field included ──
 {
   const snaps = [];
   for (const [locale, timezoneId] of [['en-US', 'Europe/London'], ['en-GB', 'Europe/London'], ['en-US', 'America/New_York'], ['en-GB', 'America/New_York']]) {
@@ -344,9 +344,9 @@ for (const [now, key, expect] of [
     });
     await context.close();
   }
-  const rest = ({ locale, date, ...others }) => others;
+  const rest = ({ locale, ...others }) => others;
   check('US and UK browsers show identical dates and times', snaps.every(s => eq(rest(s), rest(snaps[0]))), JSON.stringify(snaps[0]));
-  check('the date field follows the browser: month first for US, day first for UK', snaps.every(s => s.date === (s.locale === 'en-US' ? '10/17/2026' : '17/10/2026')), JSON.stringify(snaps.map(s => s.date)));
+  check('the date field is DD/MM/YYYY in US and UK browsers alike', snaps.every(s => s.date === '17/10/2026'), JSON.stringify(snaps.map(s => s.date)));
   check('region snapshot values', snaps[0].time === '3:05 PM' && snaps[0].list === '17 Oct 2026, 3:05 PM' && snaps[0].tip === 'Saturday, 17 October 2026 at 3:05 PM' && snaps[0].summaryStart === 'Due Sat 17 Oct 2026, 3:05 PM', JSON.stringify(snaps[0]));
 }
 

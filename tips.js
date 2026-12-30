@@ -116,6 +116,7 @@
     ['#pref-ai', 'prefAi'],
     ['#pref-notifications', 'prefNotif'],
     ['#pref-reminder', 'prefReminder'],
+    ['#btn-test-reminder', 'testReminder'],
     ['#btn-notif-settings', 'notifSettings'],
     ['#btn-export', 'export'],
     ['#btn-backup', 'backup'],

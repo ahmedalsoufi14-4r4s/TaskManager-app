@@ -178,7 +178,7 @@ if (run('api')) {
   check('api: the server keeps only a hash of the token', stored.token === await sha256(a.token) && stored.token !== a.token);
   check('api: and the push address, with no times yet', stored.endpoint === endpoint('api-a') && stored.times === '[]' && stored.next === null);
   const columns = d1(MAIN, 'PRAGMA table_info(push_devices)').map(c => c.name).join();
-  check('api: the table holds no task text (id, token, endpoint, times, next, created, seen)', columns === 'id,token,endpoint,times,next,created,seen', columns);
+  check('api: the table holds no task text (id, token, endpoint, times, next, created, seen, space)', columns === 'id,token,endpoint,times,next,created,seen,space', columns);
   let r = await schedule(MAIN, a, [nowMin + 30, nowMin + 5, nowMin + 5, nowMin + 9]);
   stored = row(MAIN, a.device);
   check('api: a schedule is stored soonest first, without repeats', r.status === 200 && stored.times === JSON.stringify([nowMin + 5, nowMin + 9, nowMin + 30]) && stored.next === nowMin + 5, stored.times);
@@ -464,7 +464,7 @@ if (run('app')) {
   const names = seed.map(t => t.name);
   const dump = JSON.stringify(devices()) + d.sent.map(s => s.body).join();
   check('app: no task name or ID ever reaches the server', !names.some(n => dump.includes(n)) && !/"r[1-5]"/.test(dump));
-  check('app: the menu says reminders arrive even when the app is closed', (await d.page.textContent('#notif-hint')) === 'Reminders arrive even when the app is closed. Only their times and your browser’s push address are stored on the server. On a computer, the browser must be running for reminders to arrive; the app itself can be closed.');
+  check('app: the menu says reminders arrive even when the app is closed', (await d.page.textContent('#notif-hint')).startsWith('Reminders arrive even when the app is closed') && await d.page.textContent('#push-background') === 'On' && await d.page.textContent('#push-permission') === 'Allowed');
   const copy = await idb(d.page, ['tasks', 'lang', 'push']);
   check('app: the device keeps the copy the service worker reads (IndexedDB)', copy.tasks?.map(t => t.id).join() === 'r1,r2' && copy.tasks[0].name === 'Dentist appointment' && copy.lang === 'en' && /^[0-9a-f]{32}$/.test(copy.push?.device));
   await d.page.click('#btn-close-aside');
@@ -598,7 +598,7 @@ if (run('reasons')) {
   const none = await device({ seed: soon, push: 'none', name: 'none' });
   await openMenu(none.page);
   await toggleNotifications(none.page);
-  check('reasons: no push in the browser says so', !!await until(async () => (await none.page.textContent('#notif-hint')) === 'This browser can’t get reminders while the app is closed, so they only arrive while it’s open.'));
+  check('reasons: no push in the browser says so', !!await until(async () => (await none.page.textContent('#push-reason')) === 'This browser can’t get reminders while the app is closed, so they only arrive while it’s open.'));
   check('reasons: and reminders still come while the app is open', !!await until(async () => (await notifications(none.context)).some(n => n.tag === 's1')));
   check('reasons: nothing is sent to the server', none.sent.length === 0);
   await none.context.close();
@@ -607,12 +607,12 @@ if (run('reasons')) {
   await openMenu(brave.page);
   await toggleNotifications(brave.page);
   check('reasons: Brave says to turn on Google services for push messaging (Arabic, RTL)',
-    !!await until(async () => (await brave.page.textContent('#notif-hint')).includes('Use Google services for push messaging')) && await brave.page.evaluate(() => document.dir === 'rtl'));
+    !!await until(async () => (await brave.page.textContent('#push-reason')).includes('Use Google services for push messaging')) && await brave.page.evaluate(() => document.dir === 'rtl'));
   await brave.context.close();
 
   const phone = await device({ push: 'none', name: 'iphone', userAgent: IPHONE, viewport: { width: 390, height: 844 }, mobile: true, noNotification: true });
   await openMenu(phone.page);
-  check('reasons: an iPhone says to add the app to the Home Screen', (await phone.page.textContent('#notif-hint')).startsWith('On iPhone and iPad, add the app to your Home Screen'));
+  check('reasons: an iPhone says to add the app to the Home Screen', (await phone.page.textContent('#push-reason')).startsWith('On iPhone and iPad, add the app to your Home Screen'));
   await phone.page.screenshot({ path: `${SHOTS}/phone-en-iphone-menu.png` });
   await phone.page.click('#btn-close-aside');
   await calm(phone.page, 400);
@@ -626,11 +626,11 @@ if (run('reasons')) {
   off.state.down = true;
   await openMenu(off.page);
   await toggleNotifications(off.page);
-  check('reasons: a server that can’t be reached says so', !!await until(async () => (await off.page.textContent('#notif-hint')).startsWith('Couldn’t reach the server')));
+  check('reasons: a server that can’t be reached says so', !!await until(async () => (await off.page.textContent('#push-reason')).startsWith('Couldn’t reach the server')));
   off.state.down = false;
   await off.page.reload();
   await off.page.waitForSelector('#btn-add svg');
-  check('reasons: and it is set up on the next start', !!await until(async () => devices().some(x => x.endpoint === endpoint('down2')), 30000) && !!await until(async () => (await off.page.textContent('#notif-hint')).startsWith('Reminders arrive even'), 30000));
+  check('reasons: and it is set up on the next start', !!await until(async () => devices().some(x => x.endpoint === endpoint('down2')), 30000) && !!await until(async () => (await off.page.textContent('#push-background')) === 'On', 30000));
   // The texts
   const texts = await off.page.evaluate(async () => {
     // Help's tips are in tour.js, loaded when first needed

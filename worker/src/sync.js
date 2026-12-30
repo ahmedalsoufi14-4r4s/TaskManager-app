@@ -3,10 +3,16 @@
 // encryption key from a sync code it never sends, encrypts every task on the
 // device, and sends only the space ID, a key derived from each task's ID and
 // the encrypted data. Stored in D1 (migrations/0001_sync.sql).
-//   POST /sync/pull { id, since }                -> { rev, now, items: [{ k, d, gone }] }
-//   POST /sync/push { id, create, items: [...] } -> { rev, prev, now }
+//   POST /sync/pull  { id, since }                -> { rev, now, push, items: [{ k, d, gone }] }
+//   POST /sync/push  { id, create, items: [...] } -> { rev, prev, now }
+//   POST /sync/times { id, rev, times }           -> { ok, rev }
 // rev goes up by one on every push; a pull returns what changed after since.
 // now is the server's clock, so devices with a wrong clock can correct it.
+// push says whether a device of the space gets reminders by push; then its
+// devices send the times the space's reminders are due (/sync/times), and
+// every such device gets a push at those times (push.js). Times are taken
+// only from a device that has every change (its rev is the space's), so an
+// older list never replaces a newer one.
 
 const ID = /^[0-9a-f]{64}$/;
 const KEY = /^[0-9a-f]{32}$/;
@@ -17,19 +23,23 @@ const DAY = 86_400_000;
 const KEEP_GONE = 30 * DAY;
 const KEEP_SPACE = 365 * DAY;
 const PUSH_ITEMS = 500;
+const MINUTE = 60_000;
+// Reminder times further ahead than this are refused, as for devices
+const AHEAD = 400 * 1440;
 
-export const SYNC_PATHS = ['/sync/pull', '/sync/push'];
+export const SYNC_PATHS = ['/sync/pull', '/sync/push', '/sync/times'];
 export const SYNC_MAX_BYTES = 512 * 1024;
 
 // A missing or mistyped limit falls back to the default, never to none
 export function syncLimits(env) {
   return {
     perMinute: Number(env.SYNC_PER_MINUTE) || 60,
-    daily: Number(env.SYNC_DAILY_CAP) || 20000,
+    daily: Number(env.SYNC_DAILY_CAP) || 50000,
     writes: Number(env.SYNC_WRITE_CAP) || 20000,
     spaceBytes: Number(env.SYNC_SPACE_BYTES) || 3_000_000,
     spaceItems: Number(env.SYNC_SPACE_ITEMS) || 5000,
     itemBytes: Number(env.SYNC_ITEM_BYTES) || 24000,
+    reminders: Number(env.PUSH_MAX_REMINDERS) || 100,
   };
 }
 
@@ -39,6 +49,15 @@ export function checkSync(path, data, env) {
   if (path === '/sync/pull') {
     if (!Number.isSafeInteger(data.since) || data.since < 0) return { error: 'bad_request' };
     return { input: { id: data.id, since: data.since } };
+  }
+  if (path === '/sync/times') {
+    if (!Number.isSafeInteger(data.rev) || data.rev < 0 || !Array.isArray(data.times)) return { error: 'bad_request' };
+    if (data.times.length > syncLimits(env).reminders) return { error: 'too_large' };
+    const now = Math.floor(Date.now() / MINUTE);
+    for (const time of data.times) {
+      if (!Number.isSafeInteger(time) || time < now - 1440 || time > now + AHEAD) return { error: 'bad_request' };
+    }
+    return { input: { id: data.id, rev: data.rev, times: [...new Set(data.times)].sort((a, b) => a - b) } };
   }
   const { itemBytes } = syncLimits(env);
   if (!Array.isArray(data.items) || data.items.length > PUSH_ITEMS) return { error: 'bad_request' };
@@ -60,15 +79,31 @@ export async function runSync(path, input, env) {
   const now = Date.now();
   if (path === '/sync/pull') {
     // One batch is one transaction: the rev and the items agree
-    const [space, rows] = await db.batch([
+    const [space, rows, pushed] = await db.batch([
       db.prepare('SELECT rev, seen FROM spaces WHERE id = ?').bind(input.id),
       db.prepare('SELECT k, d, gone FROM items WHERE space = ? AND rev > ? ORDER BY rev').bind(input.id, input.since),
+      db.prepare('SELECT 1 FROM push_devices WHERE space = ? LIMIT 1').bind(input.id),
     ]);
     const found = space.results[0];
     if (!found) return [404, { error: 'unknown' }];
     // Seen at most once a day, to keep writes down
     if (now - found.seen > DAY) await db.prepare('UPDATE spaces SET seen = ? WHERE id = ?').bind(now, input.id).run();
-    return [200, { rev: found.rev, now, items: rows.results.map(row => ({ k: row.k, d: row.d, ...(row.gone ? { gone: true } : {}) })) }];
+    return [200, {
+      rev: found.rev, now, push: pushed.results.length > 0,
+      items: rows.results.map(row => ({ k: row.k, d: row.d, ...(row.gone ? { gone: true } : {}) })),
+    }];
+  }
+
+  if (path === '/sync/times') {
+    // One row written, and only by a device that is up to date
+    const [updated, space] = await db.batch([
+      db.prepare('UPDATE spaces SET times = ?, next = ? WHERE id = ? AND rev = ?')
+        .bind(JSON.stringify(input.times), input.times[0] ?? null, input.id, input.rev),
+      db.prepare('SELECT rev FROM spaces WHERE id = ?').bind(input.id),
+    ]);
+    const found = space.results[0];
+    if (!found) return [404, { error: 'unknown' }];
+    return [200, { ok: updated.meta.changes > 0, rev: found.rev }];
   }
 
   const limits = syncLimits(env);

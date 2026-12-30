@@ -220,10 +220,11 @@ Every request goes through the same checks, in this order: origin, method (POST,
 | `POST /suggest` | Suggests a label and priority for a task name. | Body up to 1 KB, name up to 120 characters. | `label` and `priority`. |
 | `POST /plan` | Orders today's and overdue tasks with a short reason each. | Body up to 12 KB, up to 25 tasks, name up to 120 characters, label up to 40. | An ordered list of task numbers with reasons. |
 | `POST /transcribe` | Turns a short recording into text with Whisper (`whisper-large-v3-turbo`) on Workers AI. | Body up to 640 KB, up to 35 seconds. Text is cut to 300 characters. | `text`, or `too_long`. |
-| `POST /sync/pull` | Returns the encrypted items that changed after a revision. | Body up to 512 KB. | `rev`, `now` and a list of `{ k, d, gone }`. |
+| `POST /sync/pull` | Returns the encrypted items that changed after a revision. | Body up to 512 KB. | `rev`, `now`, `push` (a device of the space gets pushes) and a list of `{ k, d, gone }`. |
 | `POST /sync/push` | Stores encrypted items. | Body up to 512 KB, up to 500 items, each item up to 24,000 characters, a space up to 3,000,000 bytes and 5,000 items. | `rev`, `prev` and `now`. |
+| `POST /sync/times` | Replaces the times the space's reminders are due, only from a device whose `rev` is the space's. | Up to 100 times, as for `/push/schedule`. | `ok` (false when the device missed a change) and `rev`. |
 | `POST /push/subscribe` | Registers a browser's push address (only Google, Mozilla, Microsoft and Apple push services). | Body up to 4 KB, address up to 1,024 characters, 5,000 devices in all. | A random `device` ID and a secret `token`. |
-| `POST /push/schedule` | Replaces a device's reminder times. | Body up to 4 KB, the device's token, up to 100 times, each a whole minute from a day ago to 400 days ahead. | `ok` and `count`. |
+| `POST /push/schedule` | Replaces a device's reminder times, and its sync space ID while sync is on (`space`, or null). | Body up to 4 KB, the device's token, up to 100 times, each a whole minute from a day ago to 400 days ahead. | `ok` and `count`. |
 | `POST /push/unsubscribe` | Deletes a device and its times. | The device's token. | `ok`. |
 
 The three Claude routes use Claude Haiku with structured JSON output (a JSON schema per route). The instructions live on the server. Every answer is checked and cleaned before it is passed on, so a bad answer becomes a short error code and not broken data.
@@ -267,6 +268,8 @@ With notifications on, reminders also come while the app is closed, through Web 
 6. **Never twice.** The page and the service worker share one "already notified" list in IndexedDB (the page also keeps it in `notifiedIds`) and use the task's ID as the notification tag, so a second one for the same task replaces the first.
 7. **Actions.** A click opens the app on the task (a message to an open app, or `#task=ID` for a new window). Complete is applied when the app next opens, as of when it was pressed, and its reminder leaves the schedule at once. Snooze brings it back in 10 minutes, also from the server.
 8. **Turning off** deletes the device on the server (tried again on the next start if the server can't be reached), ends the push subscription and removes the copy on the device.
+9. **Tasks from other devices.** With sync on, the device's schedule carries its sync space ID, and the service worker's copy also holds the space's keys (as non-exportable `CryptoKey`s, never the code), the server counter the copy is up to date with, and each task's change time. Every device of the space sends the space's reminder times to `/sync/times` while a pull says some device gets pushes; the server takes them only from a device that has every change. The cron run pushes every device of a space at those times (once per device, even when its own schedule is due too). On the push, the service worker pulls the changes since its counter, decrypts them, keeps only newer versions of each task, then shows what is due. A task completed or deleted on another device leaves the copy, so it never notifies; a new deadline or reminder may remind again.
+10. **Send a test reminder** (menu) adds a time 30 to 90 seconds ahead to the device's schedule; the service worker shows "Test reminder" when its push comes. Beside it the menu shows the permission, whether reminders come with the app closed, and why not with the fix.
 
 Where push isn't available the app keeps reminding while it is open and the menu says why: iPhone and iPad need the app added to the Home Screen, Brave needs "Use Google services for push messaging", some browsers have no push, and a server that can't be reached is tried again on the next start.
 
@@ -313,7 +316,7 @@ sequenceDiagram
   W->>D: write the tasks that changed
   W-->>B: rev, prev, now
 
-  Note over A: Later: on open, after a change,<br/>when back online, every 3 minutes
+  Note over A: Later: on open, when shown or focused, after a change,<br/>when back online, every 15 s in use (60 s idle), none while hidden
   A->>W: /sync/pull { id, since: rev }
   W-->>A: only items changed after rev
   Note over A: Decrypt and merge

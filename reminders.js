@@ -6,6 +6,10 @@
 // app is closed (Web Push): the server gets only a random device ID, the
 // browser's push address and the times reminders are due. A push carries
 // nothing; the service worker finds the due reminders here on the device.
+// With sync on, the device also gets pushes at its sync space's reminder
+// times, so a task added on another device still reminds: the service
+// worker pulls the encrypted changes, decrypts them here and shows what is
+// due. A task completed or deleted on another device never notifies.
 
 const PUSH_URL = 'https://task-manager-ai.ahmedalsoufi14.workers.dev';
 // The Worker has the same key (VAPID_PUBLIC_KEY in worker/wrangler.toml)
@@ -102,12 +106,25 @@ function reminderNotice(task, now) {
   };
 }
 
+// What a reminder needs from a synced task (as reminderItem in app.js), or
+// null: open, with a deadline and a reminder; one with no valid reminder
+// setting reminds 15 minutes before
+function syncedReminder(task) {
+  if (!task || task.completed || task.sample || Number.isNaN(new Date(task.datetime).getTime())) return null;
+  const set = task.reminder;
+  const reminder = set === null || (Number.isInteger(set) && set >= 0 && set <= 30 * 1440) ? set : 15;
+  if (reminder === null) return null;
+  return { id: task.id, name: task.name, datetime: task.datetime, reminder };
+}
+
 // The minutes (since 1970, rounded up) the server should push at: every
-// reminder still to come that hasn't been shown, soonest first
+// reminder still to come that hasn't been shown, soonest first, and a test
+// reminder if one was asked for
 function reminderTimes(data, now) {
   const notified = new Set(data.notified || []);
   const snoozed = data.snoozed || {};
   const times = new Set();
+  if (data.test && data.test * 60000 > now - 60000) times.add(data.test);
   (data.tasks || []).forEach(task => {
     if (notified.has(task.id)) return;
     const span = reminderWindow(task, snoozed[task.id]);
@@ -127,6 +144,13 @@ function reminderTimes(data, now) {
 //   push      { device, token, endpoint } while background reminders are on
 //   sent      the times last sent to the server
 //   leave     a device to remove from the server, if that failed earlier
+//   test      the minute a test reminder is due (Send a test reminder)
+// While sync is on:
+//   sync      { id, key, mac, rev }: the space ID and the keys (kept as
+//             keys the browser won't export, never the sync code) and the
+//             server's counter the tasks above are up to date with
+//   stamps    task ID -> the change time of the version the copy has, for
+//             every task and deletion, so an older change never wins
 
 let reminderDb = null;
 
@@ -186,17 +210,52 @@ function pushCall(path, body) {
 
 // Sends the reminder times when they changed since the last time. A device
 // the server no longer knows is forgotten; the page subscribes again.
+// With sync on, the space ID goes too: the device then also gets pushes at
+// the space's reminder times.
 async function sendReminderTimes(force = false) {
-  const data = await readReminders(['push', 'tasks', 'notified', 'snoozed', 'sent']);
+  const data = await readReminders(['push', 'tasks', 'notified', 'snoozed', 'sent', 'sync', 'test']);
   if (!data.push) return;
   const times = reminderTimes(data, Date.now());
-  const key = JSON.stringify(times);
+  const space = data.sync ? data.sync.id : null;
+  const key = JSON.stringify([times, space]);
   if (!force && key === data.sent) return;
-  const response = await pushCall('/push/schedule', { device: data.push.device, token: data.push.token, times });
+  const response = await pushCall('/push/schedule', { device: data.push.device, token: data.push.token, times, space });
   if (response.ok) {
     await editReminders(['sent'], d => { d.sent = key; });
   } else if (response.status === 404) {
     await editReminders(['push', 'sent'], d => { d.push = d.sent = undefined; });
+  }
+}
+
+// ── Synced changes ──
+// Shared with sync.js: the server sees a key made from each task's ID,
+// never the ID, and the encrypted task (see sync.js)
+
+const syncText = new TextEncoder();
+const syncHex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+
+// keys: { id, key, mac, items }, items a Map kept between calls, or none
+async function syncItemKey(keys, id) {
+  const known = keys.items && keys.items.get(id);
+  if (known) return known;
+  const k = syncHex((await crypto.subtle.sign('HMAC', keys.mac, syncText.encode(id))).slice(0, 16));
+  if (keys.items) keys.items.set(id, k);
+  return k;
+}
+
+// The entry from the server's item: { id, at, task } or { id, at, gone },
+// or null if it can't be read
+async function syncUnseal(keys, item) {
+  try {
+    const bytes = Uint8Array.from(atob(item.d), c => c.charCodeAt(0));
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData: syncText.encode(keys.id + item.k) },
+      keys.key, bytes.slice(12));
+    const entry = JSON.parse(new TextDecoder().decode(plain));
+    if (typeof entry.id !== 'string' || !Number.isFinite(entry.at)) return null;
+    if (await syncItemKey(keys, entry.id) !== item.k) return null;
+    return entry;
+  } catch {
+    return null;
   }
 }
 

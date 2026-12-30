@@ -15,26 +15,42 @@
 // Kept in localStorage: syncCode, syncRev (the server's counter last seen),
 // syncKnown (id -> the change time the server has), syncDeleted, syncLast
 // (last sync), syncOffset (server clock minus this device's, when they
-// differ by more than 30 s).
+// differ by more than 30 s), syncTimes (the space's reminder times this
+// device last sent).
+//
+// When: at once when the app opens, is shown again or gets focus; 1.5 s
+// after a change; then every 15 s while the app is visible and used, every
+// 60 s after 5 minutes without use, never while it is hidden. Changes are
+// encrypted as soon as they are made, so if the app is hidden or closed
+// during the 1.5 s they are still sent (fetch with keepalive).
 
 const SYNC_URL = 'https://task-manager-ai.ahmedalsoufi14.workers.dev';
 // Crockford's base 32: no I, L, O or U, so the code is easy to read and type
 const SYNC_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const SYNC_RANDOM = 26;
 const SYNC_LENGTH = 28;
-const SYNC_EVERY = 3 * 60 * 1000;
+const SYNC_FAST = 15 * 1000;
+const SYNC_SLOW = 60 * 1000;
+const SYNC_IDLE = 5 * 60 * 1000;
 const SYNC_WAIT = 1500;
+// Browsers send at most 64 KB of keepalive requests at a time
+const SYNC_KEEPALIVE_BYTES = 60 * 1024;
 const SYNC_KEEP_DELETED = 30 * 24 * 60 * 60 * 1000;
 const SYNC_CHUNK_ITEMS = 200;
 const SYNC_CHUNK_BYTES = 400 * 1024;
 
-const syncText = new TextEncoder();
 let syncState = syncIsOn() ? 'syncing' : 'off';
 let syncProblem = '';
 let syncRunning = null;
 let syncAgain = false;
 let syncTimer = null;
 let syncKeysCache = null;
+// The next pull, the last use of the app, and when the last sync started
+let syncPoll = null;
+let syncUsed = Date.now();
+let syncStartedAt = 0;
+// Changes waiting for the 1.5 s pause, being encrypted: { promise, ready }
+let syncSealed = null;
 
 // ── The code ──
 
@@ -66,8 +82,6 @@ const syncGroups = code => code.match(/.{1,4}/g).join('-');
 
 // ── Keys and encryption ──
 
-const syncHex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
-
 async function syncKeys(code) {
   if (syncKeysCache && syncKeysCache.code === code) return syncKeysCache;
   const base = await crypto.subtle.importKey('raw', syncText.encode(code), 'HKDF', false, ['deriveBits', 'deriveKey']);
@@ -79,11 +93,8 @@ async function syncKeys(code) {
   return syncKeysCache;
 }
 
-// The server sees a key made from the task ID, never the ID itself
-async function syncItemKey(keys, id) {
-  if (!keys.items.has(id)) keys.items.set(id, syncHex((await crypto.subtle.sign('HMAC', keys.mac, syncText.encode(id))).slice(0, 16)));
-  return keys.items.get(id);
-}
+// syncText, syncHex, syncItemKey and syncUnseal are in reminders.js, which
+// the service worker shares
 
 function syncBase64(bytes) {
   let text = '';
@@ -105,13 +116,9 @@ async function syncSeal(keys, entry) {
 
 // The entry, or null if it can't be read or isn't a task
 async function syncOpen(keys, item) {
+  const entry = await syncUnseal(keys, item);
+  if (!entry) return null;
   try {
-    const bytes = Uint8Array.from(atob(item.d), c => c.charCodeAt(0));
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData: syncText.encode(keys.id + item.k) },
-      keys.key, bytes.slice(12));
-    const entry = JSON.parse(new TextDecoder().decode(plain));
-    if (typeof entry.id !== 'string' || !Number.isFinite(entry.at)) return null;
-    if (await syncItemKey(keys, entry.id) !== item.k) return null;
     if (entry.gone) return { id: entry.id, at: entry.at, gone: true };
     const task = entry.task;
     if (!task || typeof task !== 'object' || task.id !== entry.id || typeof task.name !== 'string') return null;
@@ -183,31 +190,55 @@ function syncWins(remote, at, local) {
 
 function syncTasksChanged() {
   if (!syncIsOn()) return;
+  syncUsed = Date.now();
   clearTimeout(syncTimer);
   syncTimer = setTimeout(runSync, SYNC_WAIT);
+  syncSealNow();
 }
 
 // One sync at a time; a change made during one starts another after it
 function runSync() {
   clearTimeout(syncTimer);
+  syncTimer = null;
   if (!syncIsOn()) return Promise.resolve();
   if (syncRunning) {
     syncAgain = true;
     return syncRunning;
   }
+  syncStartedAt = Date.now();
+  clearTimeout(syncPoll);
   syncRunning = (async () => {
     do {
       syncAgain = false;
       await syncOnce();
     } while (syncAgain && syncIsOn());
-  })().finally(() => { syncRunning = null; });
+  })().finally(() => {
+    syncRunning = null;
+    syncPlanNext();
+  });
   return syncRunning;
+}
+
+// The next pull: every 15 s while the app is used, every 60 s after 5
+// minutes without use (or after a failure), none while it is hidden
+function syncPlanNext() {
+  clearTimeout(syncPoll);
+  if (!syncIsOn() || document.visibilityState !== 'visible') return;
+  const used = Date.now() - syncUsed < SYNC_IDLE;
+  syncPoll = setTimeout(runSync, used && syncState !== 'error' ? SYNC_FAST : SYNC_SLOW);
+}
+
+// Shown again or focused: at once, unless a sync has just started
+function syncSoon() {
+  if (!syncIsOn() || document.visibilityState !== 'visible') return;
+  if (!syncRunning && Date.now() - syncStartedAt > 2000) runSync();
 }
 
 async function syncOnce() {
   const code = localStorage.getItem('syncCode');
   if (!navigator.onLine) return setSyncState('offline');
-  setSyncState('syncing');
+  // A pull in the background doesn't flash "Syncing" once synced
+  if (syncState !== 'synced') setSyncState('syncing');
   try {
     const keys = await syncKeys(code);
     // Tasks from before sync get a change time on the first one
@@ -228,6 +259,7 @@ async function syncOnce() {
     if (localStorage.getItem('syncCode') !== code) return;
     localStorage.setItem('syncLast', String(Date.now()));
     setSyncState('synced');
+    await syncReminders(keys, code, pulled.push === true).catch(() => {});
   } catch (err) {
     if (localStorage.getItem('syncCode') !== code) return;
     setSyncState(err.code === 'offline' ? 'offline' : 'error', err.code || 'server');
@@ -289,23 +321,41 @@ function syncApply(list) {
   checkNotifications();
 }
 
-// Sends every change the server doesn't have yet, in parts
-async function syncPush(keys, code) {
+// Every change the server doesn't have yet: { id, at, task } or { id, at, gone }
+function syncPending() {
   const known = syncRead('syncKnown', {});
   const deleted = syncRead('syncDeleted', {});
   const entries = [];
   tasks.forEach(task => {
-    if (!task.sample && known[task.id] !== task.updatedAt) entries.push({ id: task.id, at: task.updatedAt, task: { ...task } });
+    if (task.sample || known[task.id] === task.updatedAt) return;
+    const { updatedAt, ...copy } = task;
+    entries.push({ id: task.id, at: task.updatedAt, task: copy });
   });
   Object.entries(deleted).forEach(([id, at]) => {
     // A task deleted before it was ever sent needs no record on the server
-    if (!(id in known)) delete deleted[id];
-    else if (known[id] !== at) entries.push({ id, at, gone: true });
+    if (id in known && known[id] !== at) entries.push({ id, at, gone: true });
   });
+  return entries;
+}
+
+// The server has these now (the answer to a push)
+function syncSent(entries, result) {
+  const known = syncRead('syncKnown', {});
+  entries.forEach(entry => { known[entry.id] = entry.at; });
+  localStorage.setItem('syncKnown', JSON.stringify(known));
+  // Nothing else came in between, so the next pull can start after it
+  if (result.prev === Number(localStorage.getItem('syncRev'))) localStorage.setItem('syncRev', String(result.rev));
+}
+
+// Sends every change the server doesn't have yet, in parts
+async function syncPush(keys, code) {
+  const known = syncRead('syncKnown', {});
+  const deleted = syncRead('syncDeleted', {});
+  Object.keys(deleted).forEach(id => { if (!(id in known)) delete deleted[id]; });
   localStorage.setItem('syncDeleted', JSON.stringify(deleted));
+  const entries = syncPending();
   if (!entries.length) return;
 
-  entries.forEach(entry => { if (entry.task) delete entry.task.updatedAt; });
   const sealed = await Promise.all(entries.map(entry => syncSeal(keys, entry)));
   for (let start = 0; start < sealed.length;) {
     let end = start, bytes = 0;
@@ -313,22 +363,112 @@ async function syncPush(keys, code) {
     end = Math.max(end, start + 1);
     const result = await syncCall('/sync/push', { id: keys.id, items: sealed.slice(start, end) });
     if (localStorage.getItem('syncCode') !== code) return;
-    const nowKnown = syncRead('syncKnown', {});
-    entries.slice(start, end).forEach(entry => { nowKnown[entry.id] = entry.at; });
-    localStorage.setItem('syncKnown', JSON.stringify(nowKnown));
-    // Nothing else came in between, so the next pull can start after it
-    if (result.prev === Number(localStorage.getItem('syncRev'))) localStorage.setItem('syncRev', String(result.rev));
+    syncSent(entries.slice(start, end), result);
     start = end;
   }
 }
 
+// ── Leaving within the 1.5 s ──
+// Changes are encrypted as soon as they are made. If the app is hidden or
+// closed before the pause ends, they go at once in a request the browser
+// finishes even after the page is gone (keepalive, up to 60 KB).
+
+function syncSealNow() {
+  const code = localStorage.getItem('syncCode');
+  const job = { ready: null };
+  job.promise = (async () => {
+    const keys = await syncKeys(code);
+    const entries = syncPending();
+    const items = await Promise.all(entries.map(entry => syncSeal(keys, entry)));
+    job.ready = { code, keys, entries, items };
+    return job.ready;
+  })().catch(() => null);
+  syncSealed = job;
+}
+
+// Sent in the same moment when the changes are already encrypted (the
+// usual case), since a closing page may not run anything later
+function syncFlush() {
+  if (!syncIsOn() || !syncSealed) return;
+  clearTimeout(syncTimer);
+  syncTimer = null;
+  if (syncSealed.ready) syncSendNow(syncSealed.ready);
+  else syncSealed.promise.then(syncSendNow);
+}
+
+function syncSendNow(ready) {
+  if (!ready || localStorage.getItem('syncCode') !== ready.code) return;
+  // Only what the server doesn't have yet (a sync may have sent it)
+  const known = syncRead('syncKnown', {});
+  const items = [];
+  const entries = [];
+  let bytes = 200;
+  ready.items.forEach((item, i) => {
+    if (known[ready.entries[i].id] === ready.entries[i].at) return;
+    if (bytes + item.d.length + 120 > SYNC_KEEPALIVE_BYTES) return;
+    bytes += item.d.length + 120;
+    items.push(item);
+    entries.push(ready.entries[i]);
+  });
+  if (!items.length) return;
+  fetch(SYNC_URL + '/sync/push', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: ready.keys.id, items }),
+    cache: 'no-store',
+    keepalive: true,
+  }).then(res => res.ok ? res.json() : null).then(result => {
+    // Still open (the app was only hidden): the server has them
+    if (result && localStorage.getItem('syncCode') === ready.code) syncSent(entries, result);
+  }).catch(() => {});
+}
+
+// ── Reminders for the whole space ──
+// With notifications on, the service worker gets the space's keys (never
+// the code) and the server counter its copy is up to date with
+// (reminders.js). While a device of the space gets reminders by push, the
+// times the space's reminders are due go to the server, so that device is
+// woken for tasks added here. Only the times: never what they are about.
+
+async function syncReminders(keys, code, push) {
+  if (notificationState() === 'on' && hasReminderStore) {
+    const added = await reminderStore(['sync'], d => {
+      if (d.sync && d.sync.id === keys.id) return false;
+      d.sync = { id: keys.id, key: keys.key, mac: keys.mac, rev: 0 };
+      return true;
+    });
+    if (added) mirrored = '';
+    await mirrorReminders(true);
+  }
+  if (!push) return localStorage.removeItem('syncTimes');
+  const now = Date.now();
+  const items = tasks.filter(task => !task.completed && !task.sample).map(reminderItem).filter(Boolean);
+  const times = reminderTimes({ tasks: items }, now);
+  const last = syncRead('syncTimes', []).filter(time => time * 60000 > now);
+  if (JSON.stringify(times) === JSON.stringify(last)) return;
+  const answer = await syncCall('/sync/times', { id: keys.id, rev: Number(localStorage.getItem('syncRev')) || 0, times });
+  // Refused when another device changed something meanwhile: sent again
+  // after the next pull
+  if (answer.ok && localStorage.getItem('syncCode') === code) localStorage.setItem('syncTimes', JSON.stringify(times));
+}
+
+// The service worker's copy of the keys goes with the code
+function syncForgetKeys() {
+  return reminderStore(['sync', 'stamps'], d => { d.sync = d.stamps = undefined; })
+    .then(() => {
+      mirrored = '';
+      return mirrorReminders(true);
+    });
+}
+
 // ── Turning it on and off ──
 
-function syncStart(code) {
-  ['syncRev', 'syncKnown', 'syncDeleted', 'syncLast', 'syncOffset'].forEach(key => localStorage.removeItem(key));
+async function syncStart(code) {
+  ['syncRev', 'syncKnown', 'syncDeleted', 'syncLast', 'syncOffset', 'syncTimes'].forEach(key => localStorage.removeItem(key));
   localStorage.setItem('syncCode', code);
   syncProblem = '';
   renderSyncStatus();
+  await syncForgetKeys();
   return runSync();
 }
 
@@ -353,9 +493,13 @@ async function joinSync(code) {
 // This device stops; its tasks stay, and other devices keep syncing
 function turnOffSync() {
   clearTimeout(syncTimer);
-  ['syncCode', 'syncRev', 'syncKnown', 'syncDeleted', 'syncLast', 'syncOffset'].forEach(key => localStorage.removeItem(key));
+  clearTimeout(syncPoll);
+  syncTimer = null;
+  ['syncCode', 'syncRev', 'syncKnown', 'syncDeleted', 'syncLast', 'syncOffset', 'syncTimes'].forEach(key => localStorage.removeItem(key));
   syncKeysCache = null;
+  syncSealed = null;
   setSyncState('off');
+  syncForgetKeys();
 }
 
 // ── Status ──
@@ -433,6 +577,11 @@ function buildSync() {
           <li><i data-lucide="key-round" aria-hidden="true"></i><span data-i18n="sync.factCode"></span></li>
           <li><i data-lucide="triangle-alert" aria-hidden="true"></i><span data-i18n="sync.factLose"></span></li>
         </ul>
+        <!-- Each browser is a device: the second one joins, it doesn't turn on -->
+        <p class="info-box sync-devices">
+          <i data-lucide="monitor-smartphone" aria-hidden="true"></i>
+          <span data-i18n="sync.factDevices"></span>
+        </p>
         <p class="sync-error" role="alert"></p>
         <div class="modal-footer">
           <button type="button" class="btn-secondary" data-action="join" data-i18n="sync.join"></button>
@@ -465,6 +614,10 @@ function buildSync() {
 
       <div class="sync-view" data-view="code">
         <p class="sync-lead" data-i18n="sync.codeIntro"></p>
+        <p class="info-box sync-devices">
+          <i data-lucide="monitor-smartphone" aria-hidden="true"></i>
+          <span data-i18n="sync.codeDevices"></span>
+        </p>
         <div class="sync-qr"></div>
         <p class="sync-code" dir="ltr" translate="no"></p>
         <p class="info-box sync-warn">
@@ -751,19 +904,27 @@ function renderSync() {
 }
 
 // ── When to sync ──
-// When the app opens, after each change, when back online, when the tab is
-// shown again, and every few minutes while it is open
+// When the app opens, after each change, when back online, when it is
+// shown again or gets focus, and every 15 or 60 s while it is visible
+// (syncPlanNext). Hidden or closed: waiting changes go at once.
 
 document.getElementById('btn-sync-retry').addEventListener('click', () => runSync());
 window.addEventListener('online', () => runSync());
 window.addEventListener('offline', () => { if (syncIsOn()) setSyncState('offline'); });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && Date.now() - (Number(localStorage.getItem('syncLast')) || 0) > 30000) runSync();
+  if (document.visibilityState === 'visible') return syncSoon();
+  clearTimeout(syncPoll);
+  syncFlush();
 });
-setInterval(() => {
-  if (document.visibilityState === 'visible') runSync();
-  else renderSyncStatus();
-}, SYNC_EVERY);
+window.addEventListener('pagehide', syncFlush);
+window.addEventListener('focus', syncSoon);
+// Use of the app keeps the 15 s pace; after 5 quiet minutes it is 60 s,
+// and the first use after that pulls at the faster pace again
+['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(type => window.addEventListener(type, () => {
+  const idle = Date.now() - syncUsed >= SYNC_IDLE;
+  syncUsed = Date.now();
+  if (idle && !syncRunning) syncPlanNext();
+}, { capture: true, passive: true }));
 // The "2 minutes ago" text stays current
 setInterval(() => { if (syncIsOn() && syncState === 'synced') renderSyncStatus(); }, 30000);
 // Another tab turned sync on or off

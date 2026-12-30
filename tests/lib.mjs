@@ -113,7 +113,7 @@ export const chromium = {
   async launch(options) {
     const browser = await realChromium.launch(options);
     const newContext = browser.newContext.bind(browser);
-    // Day-first dates unless a test sets its own locale (the date order follows it)
+    // A UK browser unless a test sets its own locale (dates look the same in every locale)
     browser.newContext = async o => noShotsContext(await newContext({ locale: 'en-GB', ...o }));
     return browser;
   },

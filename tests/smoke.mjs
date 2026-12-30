@@ -26,9 +26,9 @@ const items = (...list) => list.map(x => typeof x === 'string' ? { text: x, done
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 
 // Opens a context on the fake clock with the given stored data
-async function open({ seed = [], lang = 'en', theme = 'light', store = {}, viewport = { width: 1280, height: 900 }, mobile = false, clock = 'fixed', permission = null, route = null, push = null } = {}) {
+async function open({ seed = [], lang = 'en', theme = 'light', store = {}, viewport = { width: 1280, height: 900 }, mobile = false, clock = 'fixed', permission = null, route = null, push = null, locale = 'en-GB' } = {}) {
   const context = await browser.newContext({
-    viewport, isMobile: mobile, hasTouch: mobile, locale: 'en-GB', timezoneId: 'Asia/Riyadh', acceptDownloads: true,
+    viewport, isMobile: mobile, hasTouch: mobile, locale, timezoneId: 'Asia/Riyadh', acceptDownloads: true,
   });
   const errors = [];
   if (clock === 'fixed') await context.clock.setFixedTime(new Date(NOW));
@@ -504,12 +504,21 @@ scenario('background-reminders', async ck => {
   const { context, page, errors, calls } = await open({ seed, push: 'mock', route: path => ({ body: answers[path] || {} }) });
   await page.click('#btn-menu');
   await page.click('.pref-row:has(#pref-notifications) .toggle');
-  ck('turning on notifications also turns on background reminders', await until(page, () => document.getElementById('notif-hint').textContent.startsWith('Reminders arrive even when the app is closed')));
+  ck('turning on notifications also turns on background reminders', await until(page, () => document.getElementById('notif-hint').textContent.startsWith('Reminders arrive even when the app is closed')
+    && document.getElementById('push-background').textContent === 'On' && document.getElementById('push-permission').textContent === 'Allowed'));
   for (let i = 0; i < 40 && !calls.some(c => c.path === 'push/schedule'); i++) await new Promise(r => setTimeout(r, 100));
   const schedule = calls.find(c => c.path === 'push/schedule');
   const due = Math.ceil((new Date('2027-01-21T12:00+03:00').getTime() - 30 * 60000) / 60000);
   ck('the server gets only the reminder time, as a minute', JSON.stringify(schedule?.body?.times) === JSON.stringify([due]) && calls[0].path === 'push/subscribe', JSON.stringify(schedule?.body));
   ck('no task name ever goes to the server', !JSON.stringify(calls).includes('Secret dentist') && !JSON.stringify(calls).includes('"b1"'));
+  // Send a test reminder: a real time 30 to 90 s ahead goes to the server
+  const before = calls.filter(c => c.path === 'push/schedule').length;
+  await page.click('#btn-test-reminder');
+  ck('Send a test reminder schedules a push in the next minute and says to close the app', await until(page, () => /Close the app now/.test(document.getElementById('push-test-note').textContent))
+    && (() => {
+      const last = calls.filter(c => c.path === 'push/schedule').slice(before).at(-1)?.body;
+      return !!last && last.space === null && last.times.some(m => m * 60000 - new Date(NOW).getTime() > 20000 && m * 60000 - new Date(NOW).getTime() < 100000);
+    })(), JSON.stringify(calls.filter(c => c.path === 'push/schedule').at(-1)?.body));
   const sw = context.serviceWorkers().find(w => w.url().endsWith('/sw.js'));
   ck('the service worker has the shared reminder code and text', !!sw && await sw.evaluate(() => typeof showDueReminders === 'function' && typeof reminderNotice === 'function' && t('notify.complete') === 'Complete'));
   await page.click('.pref-row:has(#pref-notifications) .toggle');
@@ -518,7 +527,7 @@ scenario('background-reminders', async ck => {
   await context.close();
   const none = await open({ push: 'none', store: { notifications: 'true' } });
   await none.page.click('#btn-menu');
-  ck('without push the menu says reminders only come while the app is open', await until(none.page, () => document.getElementById('notif-hint').textContent === 'This browser can’t get reminders while the app is closed, so they only arrive while it’s open.'));
+  ck('without push the menu says reminders only come while the app is open', await until(none.page, () => document.getElementById('push-reason').textContent === 'This browser can’t get reminders while the app is closed, so they only arrive while it’s open.'));
   await none.context.close();
 });
 
@@ -752,6 +761,21 @@ scenario('statistics', async ck => {
 });
 
 // ── Calendar ──
+// ── Dates look the same in every browser ──
+scenario('dates', async ck => {
+  const seed = [task('d1', 'Region', '2027-10-17T15:00')];
+  const seen = [];
+  for (const locale of ['en-US', 'en-GB']) {
+    const { context, page } = await open({ seed, locale });
+    await openTask(page, 'd1');
+    seen.push({ locale, field: await page.inputValue('#input-date'), placeholder: await page.getAttribute('#input-date', 'placeholder'),
+      card: await page.textContent('.task-row[data-id="d1"] .task-date') });
+    await context.close();
+  }
+  ck('US and UK browsers: the form is DD/MM/YYYY and cards say "17 Oct 2027, 3:00 PM"', seen.every(x => x.field === '17/10/2027' && x.placeholder === 'DD/MM/YYYY'
+    && x.card.trim() === '17 Oct 2027, 3:00 PM'), JSON.stringify(seen));
+});
+
 scenario('calendar', async ck => {
   const seed = [
     task('a', 'Report draft', '2027-01-19T09:00'),
@@ -823,6 +847,7 @@ scenario('sync', async ck => {
   };
 
   await openSync(A.page);
+  ck('the sync dialog says each browser is a device and the second one joins', (await A.page.textContent('[data-view="off"] .sync-devices')).includes('choose “Join with a code”'));
   await A.page.click('[data-view="off"] [data-action="on"]');
   await A.page.waitForSelector('[data-view="code"]:not([hidden]) .sync-code');
   const code = await A.page.textContent('[data-view="code"] .sync-code');
@@ -842,6 +867,26 @@ scenario('sync', async ck => {
   ck('a change is sent by itself after a short wait', await until(A.page, () => JSON.parse(localStorage.getItem('syncKnown') || '{}').s4 !== undefined));
   await syncNow(B.page);
   ck('it shows on the other device', !!(await one(B.page, 's4')));
+  ck('it pulls every 15 s in use, 60 s after 5 idle minutes', await B.page.evaluate(() => {
+    const delays = [];
+    const real = window.setTimeout;
+    window.setTimeout = (fn, ms, ...rest) => { delays.push(ms); return real(fn, ms, ...rest); };
+    syncPlanNext();
+    const used = syncUsed;
+    syncUsed = Date.now() - 6 * 60000;
+    syncPlanNext();
+    syncUsed = used;
+    syncPlanNext();
+    window.setTimeout = real;
+    return delays.join() === '15000,60000,15000';
+  }));
+  await A.page.evaluate(() => {
+    tasks.push({ id: 's5', name: 'Then hidden', datetime: '', label: 'work', priority: 'low', completed: false, reminder: null });
+    saveTasks();
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  ck('a change is sent at once when the app is hidden within the short wait', await A.page.waitForFunction(() => JSON.parse(localStorage.getItem('syncKnown') || '{}').s5 !== undefined, null, { timeout: 1200 }).then(() => true, () => false));
   await B.page.keyboard.press('Escape');
   await B.page.keyboard.press('Escape');
   await menu(B.page, 's1', 'delete');
