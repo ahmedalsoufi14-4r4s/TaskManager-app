@@ -2,7 +2,7 @@
 
 All notable changes to Awwal (أول بأول). The repository, web address, storage keys and Worker keep the old name, Task Manager, so nobody loses data.
 
-## [1.0.0] - 2026-12-30
+## [1.0.0] - 2027-01-01
 
 First public release.
 
