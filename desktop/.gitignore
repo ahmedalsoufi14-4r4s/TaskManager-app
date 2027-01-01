@@ -1,0 +1,3 @@
+node_modules/
+# build outputs (installer, Store package, unpacked app)
+dist/

@@ -247,7 +247,8 @@ aiQuickInput.addEventListener('input', renderQuick);
 
 const SpeechRecognizer = window.SpeechRecognition || window.webkitSpeechRecognition;
 const canRecord = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-let useRecorder = canRecord && (!SpeechRecognizer || 'brave' in navigator);
+// Brave and the desktop app (Electron) have the API but no speech service
+let useRecorder = canRecord && (!SpeechRecognizer || 'brave' in navigator || !!window.awwalDesktop);
 const FALLBACK_ERRORS = ['network', 'service-not-allowed', 'language-not-supported'];
 // Small files in a type Whisper reads; Safari makes mp4
 const RECORD_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'];

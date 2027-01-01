@@ -442,7 +442,8 @@ function syncSendNow(ready) {
 // woken for tasks added here. Only the times: never what they are about.
 
 async function syncReminders(keys, code, push) {
-  if (notificationState() === 'on' && hasReminderStore) {
+  // The desktop app has no service worker reminders, so it needs no keys there
+  if (notificationState() === 'on' && hasReminderStore && !window.awwalDesktop) {
     const added = await reminderStore(['sync'], d => {
       if (d.sync && d.sync.id === keys.id) return false;
       d.sync = { id: keys.id, key: keys.key, mac: keys.mac, rev: 0 };

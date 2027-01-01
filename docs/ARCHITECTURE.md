@@ -273,6 +273,10 @@ With notifications on, reminders also come while the app is closed, through Web 
 
 Where push isn't available the app keeps reminding while it is open and the menu says why: iPhone and iPad need the app added to the Home Screen, Brave needs "Use Google services for push messaging", some browsers have no push, and a server that can't be reached is tried again on the next start.
 
+### In the Windows desktop app
+
+The desktop app (`desktop/`, Electron) has no Web Push, so none of the server steps above run there. The page stays loaded, hidden, while the app is in the tray, and `checkNotifications` decides what is due with the same rules and the same "shown once" lists. It hands each reminder to the app through the preload bridge (`window.awwalDesktop`), which shows a Windows notification with Complete and Snooze; their clicks come back to the page as if pressed on a browser notification. A hidden page's timers can run late, so the page tells the app when its next reminder comes (`wakeAt`) and the app wakes it then, after sleep or unlocking, and every 5 minutes in the tray, when a page with sync on pulls the other devices' changes. Just before showing a reminder from the tray it pulls once more if the last pull is over 30 seconds old, so a task completed elsewhere doesn't remind. Send a test reminder is timed by the app itself. See `desktop/README.md`.
+
 ## Sync and encryption
 
 Sync works between devices with no accounts. The server only ever sees encrypted data.

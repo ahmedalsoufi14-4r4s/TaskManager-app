@@ -2,6 +2,13 @@
 
 All notable changes to Awwal (أول بأول). The repository, web address, storage keys and Worker keep the old name, Task Manager, so nobody loses data.
 
+## [Unreleased]
+
+### New
+- **Awwal for Windows** (`desktop/`): a real desktop app with Electron for the Microsoft Store, with no browser needed. It stays in the tray, reminds with Windows notifications (Complete, Snooze 10 minutes, click to open the task) while its window is closed, pulls synced changes from the tray, and can start with Windows (off by default).
+- In the desktop app the menu, Help and the privacy line say reminders come from the tray, with no browser or push advice; Send a test reminder works there. The website is unchanged.
+- The privacy policy has a section on the desktop app.
+
 ## [1.0.0] - 2027-01-01
 
 First public release.

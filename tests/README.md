@@ -63,15 +63,16 @@ node test15.mjs                 # long suites take parts, listed in the comment 
 | `test21.mjs` | Release checks for 1.0: the new name (header at 320 px, files, old backups), the Content Security Policy (no violation across the features, framing), the privacy page and About in both languages, the form's discard question and "Task added" message, message timing, DD/MM/YYYY in US and UK browsers alike, manifest, shortcuts and icons, the per-IP daily cap (the Guard run in Node) and its messages, and small layout fixes |
 | `test22.mjs` | Sync and reminders across devices, with two browser contexts, the local Worker on HTTPS and a stand-in push service: a change shows on the other device in under 20 s, the pull pace (15 s, 60 s idle, none hidden, at once when shown or focused), changes sent when the app is left within the 1.5 s wait, a reminder for a task added on the laptop reaching the closed phone (none for tasks completed or deleted there), the status under Notifications and Send a test reminder, the sync dialog's device note, the privacy page, and the service worker keeping other sites' caches |
 | `test-pwa.mjs` | Offline use, the service worker, updates and the manifest |
+| `desktop.mjs` | The Windows app (`desktop/`, needs `npm install` there), run for real with Electron: the bridge and security (sandbox, navigation, permissions, message senders), the offline first start and offline use, reminders as Windows notifications (Complete, Snooze, click, once each, on time from the tray, after sleep), the tray (menu, close to tray, New task, Start with Windows, language, single instance, window size, Quit, start at sign-in), voice, camera, clipboard, backup, smart search and AI in the app, and sync in the tray with the local Worker and a phone. Its own run: `node run.mjs desktop` |
 | `worker-unit.mjs`, `transcribe-unit.mjs` | The Worker's own logic with made-up answers, no network |
 | `worker-check.mjs` | The Worker's guards (origin, sizes, rate limits) against a running Worker |
 | `ai-eval.mjs`, `ai-testset.mjs` | Real calls to the deployed Worker with a test set of phrases, scored per field |
 | `smart-smoke.mjs`, `semantic-*.mjs` | A quick look at smart search and its test data |
 | `docs-shots.mjs` | Makes the README screenshots in `docs/images/` |
-| `store-shots.mjs` | Makes the manifest screenshots in `screenshots/` and the store listing screenshots (1366x768 desktop, phone) in a folder outside the repo (`STORE_DIR`) |
+| `store-shots.mjs` | Makes the manifest screenshots in `screenshots/` and the store listing screenshots (1366x768 desktop, phone) in a folder outside the repo (`STORE_DIR`); `node store-shots.mjs desktop` makes the Windows app's listing screenshots |
 | `usability.mjs` | A first-time user walk through on the live site (phone and desktop, English and Arabic) for `docs/USABILITY.md`. Counts taps and notes problems, not a pass or fail suite |
 | `lh-run.sh` | Lighthouse on the live site |
-| `tools/` | Not tests: `icon.svg` and the scripts that draw `icons/icon-*.png` and the link preview image `icons/og-image.png` |
+| `tools/` | Not tests: `icon.svg` and the scripts that draw `icons/icon-*.png`, the link preview image `icons/og-image.png` and the Windows app's icons and Store logos (`render-desktop-icons.mjs`) |
 | `lib.mjs`, `run.mjs`, `serve.mjs` | Shared helpers, the runner and the static server |
 | `audio/` | Two short recordings used by the voice tests |
 

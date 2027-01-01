@@ -26,7 +26,7 @@ const items = (...list) => list.map(x => typeof x === 'string' ? { text: x, done
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 
 // Opens a context on the fake clock with the given stored data
-async function open({ seed = [], lang = 'en', theme = 'light', store = {}, viewport = { width: 1280, height: 900 }, mobile = false, clock = 'fixed', permission = null, route = null, push = null, locale = 'en-GB' } = {}) {
+async function open({ seed = [], lang = 'en', theme = 'light', store = {}, viewport = { width: 1280, height: 900 }, mobile = false, clock = 'fixed', permission = null, route = null, push = null, locale = 'en-GB', init = null } = {}) {
   const context = await browser.newContext({
     viewport, isMobile: mobile, hasTouch: mobile, locale, timezoneId: 'Asia/Riyadh', acceptDownloads: true,
   });
@@ -66,6 +66,7 @@ async function open({ seed = [], lang = 'en', theme = 'light', store = {}, viewp
       window.Notification = FakeNotification;
     }, permission);
   }
+  if (init) await context.addInitScript(init);
   const calls = [];
   if (route) {
     await context.route(AI_URL + '/**', async r => {
@@ -530,6 +531,59 @@ scenario('background-reminders', async ck => {
   await none.page.click('#btn-menu');
   ck('without push the menu says reminders only come while the app is open', await until(none.page, () => document.getElementById('push-reason').textContent === 'This browser can’t get reminders while the app is closed, so they only arrive while it’s open.'));
   await none.context.close();
+});
+
+// ── The desktop app's bridge (a stand-in; desktop.mjs runs the real app) ──
+scenario('desktop-bridge', async ck => {
+  const seed = [task('d1', 'Due now', '2027-01-20T10:10', { reminder: 15 }), task('d2', 'Later', '2027-01-20T12:00', { reminder: 30 })];
+  const answers = { 'push/subscribe': { device: 'a'.repeat(32), token: 'b'.repeat(64) } };
+  const { context, page, errors, calls } = await open({ seed, store: { notifications: 'true' }, permission: 'granted', route: path => ({ body: answers[path] || {} }),
+    init: () => {
+      const bridge = window.__desktop = { calls: [], on: {} };
+      const note = (name, value) => { bridge.calls.push([name, value]); return Promise.resolve(true); };
+      window.awwalDesktop = {
+        hello: lang => note('hello', lang), notify: r => note('notify', r), closeReminder: id => note('close', id),
+        wakeAt: at => note('wakeAt', at), testReminder: test => note('test', test), openNotificationSettings: () => note('settings'),
+        onReminder: cb => { bridge.on.reminder = cb; }, onWake: cb => { bridge.on.wake = cb; }, onCommand: cb => { bridge.on.command = cb; },
+      };
+    } });
+  const bridged = name => page.evaluate(name => window.__desktop.calls.filter(c => c[0] === name).map(c => c[1]), name);
+  ck('desktop: the page says hello with its language', (await bridged('hello')).includes('en'));
+  const shown = await bridged('notify');
+  ck('desktop: a due reminder goes to the app (Windows notification), not the browser', shown.length === 1 && shown[0].id === 'd1' && shown[0].title === 'Due now'
+    && shown[0].complete === 'Complete' && /^Snooze/.test(shown[0].snooze) && (await page.evaluate(() => window.__shown.length)) === 0, JSON.stringify(shown));
+  ck('desktop: the app is told when the next reminder comes', (await bridged('wakeAt')).at(-1) === new Date('2027-01-20T11:30:00+03:00').getTime(), JSON.stringify(await bridged('wakeAt')));
+  await page.click('#btn-menu');
+  ck('desktop: status says reminders come from the tray, no browser or push advice', await until(page, () => document.getElementById('push-background').textContent === 'On'
+    && /tray/.test(document.getElementById('push-reason').textContent) && /tray/.test(document.getElementById('notif-hint').textContent)
+    && !/browser|push address/i.test(document.getElementById('notif-hint').textContent) && !document.getElementById('btn-test-reminder').disabled));
+  ck('desktop: no Web Push subscription or server schedule', !calls.some(c => c.path.startsWith('push/')), JSON.stringify(calls));
+  await page.click('#btn-test-reminder');
+  const test = (await bridged('test'))[0];
+  ck('desktop: Send a test reminder goes to the app, 30 to 90 s ahead, and says to close the window', !!test && test.at - new Date(NOW).getTime() >= 30000 && test.at - new Date(NOW).getTime() <= 90000
+    && test.title === 'Test reminder' && await until(page, () => /Close the window now/.test(document.getElementById('push-test-note').textContent)), JSON.stringify(test));
+  await page.click('#btn-notif-settings');
+  ck('desktop: Notification settings opens Windows settings', (await bridged('settings')).length === 1);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.__desktop.on.reminder({ type: 'snooze', id: 'd1' }));
+  ck('desktop: Snooze brings it back in 10 minutes', await until(page, () => snoozedAt.d1 === Date.now() + 10 * 60000 && !notifiedIds.has('d1')));
+  await page.evaluate(() => window.__desktop.on.reminder({ type: 'complete', id: 'd1' }));
+  ck('desktop: Complete on the notification completes the task', await until(page, () => JSON.parse(localStorage.getItem('tasks')).find(t => t.id === 'd1').completed));
+  await page.evaluate(() => window.__desktop.on.command('new-task'));
+  ck('desktop: the tray’s New task opens the form', await until(page, () => document.getElementById('modal-overlay').classList.contains('active')));
+  await closeForm(page);
+  await page.evaluate(() => window.__desktop.on.reminder({ type: 'open', id: 'd2' }));
+  ck('desktop: a click on a reminder opens its task', await until(page, () => document.getElementById('input-name').value === 'Later'));
+  await closeForm(page);
+  await page.click('#btn-lang');
+  ck('desktop: a language switch tells the app (tray menu)', (await bridged('hello')).at(-1) === 'ar');
+  ck('desktop: Arabic texts are the desktop ones', await page.evaluate(() => t('push.background') === 'التذكيرات من بجانب الساعة' && /Windows/.test(t('help.tip.reminders'))));
+  ck('no console errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+  // The website keeps its own words
+  const web = await open({ seed: [] });
+  ck('website: no desktop words without the bridge', await web.page.evaluate(() => t('push.background') === 'Reminders with the app closed' && /browser/.test(t('help.tip.reminders'))));
+  await web.context.close();
 });
 
 // ── Repeat ──

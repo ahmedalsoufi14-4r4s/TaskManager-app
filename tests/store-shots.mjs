@@ -2,6 +2,9 @@
 // (a folder outside the repo, 1366x768 for desktop), on a fixed clock with
 // sample tasks. Served by serve.mjs (node serve.mjs 8765).
 // Run: node store-shots.mjs     STORE_DIR=<folder> to change where the listing goes
+//      node store-shots.mjs desktop   the Windows desktop app's listing: its
+//      texts (a stand-in for its bridge; the page is the same), a shot of
+//      reminders from the tray, no phone shots, nothing in screenshots/
 import { chromium } from 'playwright-core';
 import fs from 'fs';
 import path from 'path';
@@ -9,6 +12,7 @@ import { REPO } from './lib.mjs';
 
 const BASE = process.env.BASE || 'http://localhost:8765/TaskManager-app/';
 const STORE = process.env.STORE_DIR || path.resolve(REPO, '../Awwal-store-listing');
+const DESKTOP = process.argv[2] === 'desktop';
 const REPO_SHOTS = REPO + 'screenshots/';
 fs.mkdirSync(REPO_SHOTS, { recursive: true });
 for (const lang of ['en', 'ar']) fs.mkdirSync(`${STORE}/screenshots/${lang}`, { recursive: true });
@@ -45,6 +49,14 @@ const browser = await chromium.launch({ channel: 'chrome' });
 
 async function shot({ file, lang = 'en', theme = 'light', width, height, scale = 1, mobile = false, view = 'list', then = null, to = [] }) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, isMobile: mobile, hasTouch: mobile, timezoneId: 'Europe/Berlin', locale: lang === 'ar' ? 'ar' : 'en-GB' });
+  if (DESKTOP) {
+    await context.grantPermissions(['notifications'], { origin: new URL(BASE).origin });
+    await context.addInitScript(() => {
+      localStorage.setItem('notifications', 'true');
+      const none = () => Promise.resolve(true);
+      window.awwalDesktop = { hello() {}, notify: none, closeReminder() {}, wakeAt() {}, testReminder: none, openNotificationSettings() {}, onReminder() {}, onWake() {}, onCommand() {} };
+    });
+  }
   const page = await context.newPage();
   await page.clock.install({ time: NOW });
   await page.addInitScript(([tasks, lang, theme, view]) => {
@@ -89,8 +101,35 @@ const openStats = async page => {
   await page.clock.runFor(2000);
 };
 
+// The menu's Notifications part: reminders from the tray, on
+const openReminders = async page => {
+  await page.click('#btn-menu');
+  await page.waitForSelector('.aside-overlay.active');
+  await page.clock.runFor(1000);
+  await page.evaluate(() => {
+    document.activeElement?.blur();
+    const row = document.getElementById('pref-notifications').closest('.pref-row');
+    row.scrollIntoView({ block: 'start' });
+    row.closest('.aside, aside, [class*="aside"]')?.scrollBy?.(0, -16);
+  });
+};
+
 const D = { width: 1366, height: 768 };
 const P = { width: 360, height: 640, scale: 1.5, mobile: true };
+
+if (DESKTOP) {
+  for (const lang of ['en', 'ar']) {
+    const dir = `${STORE}/screenshots/${lang}/`;
+    await shot({ file: '1-tasks', lang, ...D, to: [dir + '1-tasks.png'] });
+    await shot({ file: '2-calendar', lang, ...D, view: 'month', then: async page => { await page.evaluate(() => scrollTo(0, 330)); }, to: [dir + '2-calendar.png'] });
+    await shot({ file: '3-add-task', lang, ...D, then: openAdd, to: [dir + '3-add-task.png'] });
+    await shot({ file: '4-statistics', lang, ...D, then: openStats, to: [dir + '4-statistics.png'] });
+    await shot({ file: '5-dark', lang, theme: 'dark', ...D, to: [dir + '5-dark.png'] });
+    await shot({ file: '6-reminders', lang, ...D, then: openReminders, to: [dir + '6-reminders.png'] });
+  }
+  await browser.close();
+  process.exit(0);
+}
 
 for (const lang of ['en', 'ar']) {
   const dir = `${STORE}/screenshots/${lang}/`;

@@ -2,7 +2,7 @@
 
 // Bump the version whenever a cached file changes. Installing a new
 // version deletes the old cache.
-const CACHE_NAME = 'task-manager-v46';
+const CACHE_NAME = 'task-manager-v47';
 
 // The strings and the reminder code shared with the page: reminders that
 // come while the app is closed use the same text and the same rules

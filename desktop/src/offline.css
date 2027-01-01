@@ -1,0 +1,117 @@
+/* The offline page, in the app's palette (tokens as in style.css) */
+:root {
+  --canvas: #f7f6fb;
+  --surface: #ffffff;
+  --text: #1c1633;
+  --muted: #5d5775;
+  --main: #2e1f6b;
+  --main-tint: #2e1f6b;
+  --on-main: #ffffff;
+  --accent: #ffd43b;
+  --on-accent: #1c1633;
+  --line: color-mix(in srgb, var(--text) 14%, transparent);
+  --shadow: 0 1px 2px rgb(28 22 51 / 0.08), 0 8px 24px rgb(28 22 51 / 0.1);
+  --shadow-lift: 0 2px 4px rgb(28 22 51 / 0.1), 0 14px 32px rgb(28 22 51 / 0.16);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #100d1c;
+    --surface: #1c1731;
+    --text: #f2effa;
+    --muted: #b3abcf;
+    --main: #3a2a85;
+    --main-tint: #b9a8ff;
+    --line: color-mix(in srgb, var(--text) 18%, transparent);
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.35), 0 14px 32px rgb(0 0 0 / 0.45);
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--canvas);
+  color: var(--text);
+  font: 16px/1.55 "Segoe UI", system-ui, sans-serif;
+}
+
+.band {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 140px;
+  background: var(--main);
+}
+
+.card {
+  position: relative;
+  width: min(440px, 100%);
+  padding: 32px 28px 24px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: center;
+  animation: rise 0.35s ease-out both;
+}
+
+.art { width: 150px; height: auto; margin-bottom: 8px; }
+.art-cloud { fill: none; stroke: var(--main-tint); stroke-width: 5; stroke-linejoin: round; }
+.art-line { stroke: var(--main-tint); stroke-width: 5; stroke-linecap: round; }
+.art-dot { fill: var(--main-tint); }
+.art-spark { fill: var(--accent); stroke: var(--main); stroke-width: 2; stroke-linejoin: round; }
+
+h1 { margin: 0 0 8px; font-size: 1.35rem; }
+p { margin: 0; color: var(--muted); }
+
+.actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out, background-color 0.15s ease-out;
+}
+button:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+button:active { transform: scale(0.96); box-shadow: none; }
+button:focus-visible { outline: 3px solid var(--main-tint); outline-offset: 3px; }
+
+.retry {
+  border: 2px solid var(--main);
+  background: var(--main);
+  color: var(--on-main);
+}
+
+.lang {
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--main-tint);
+}
+.lang:hover { border-color: var(--main-tint); }
+
+.note { min-height: 1.5em; margin-top: 12px; font-size: 0.9rem; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { animation: none; }
+  button, button:hover, button:active { transition: none; transform: none; }
+}

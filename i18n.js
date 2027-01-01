@@ -978,6 +978,25 @@ const STRINGS = {
     'help.tip.tips': 'Hover or long-press anything to learn what it does, or tap ? to tap anything for its tip.',
     'menu.helpMode': 'Help mode',
     'menu.helpModeHint': 'Tap anything to learn what it does',
+
+    // The Windows desktop app (desktop/): 'desktop.<key>' replaces <key> there
+    'push.reason.desktop': 'All set. Reminders come while Awwal is open or in the tray, next to the clock. Closing the window keeps it there; Quit in its tray menu stops reminders.',
+    'desktop.push.background': 'Reminders from the tray',
+    'desktop.push.testSet': 'A test reminder is set for {time}. Close the window now (Awwal stays in the tray): it should arrive within a minute.',
+    'desktop.notify.testBody': 'Reminders from the tray work on this computer.',
+    'desktop.menu.notificationsHint': 'Reminders come as Windows notifications while Awwal is open or in the tray, with sync on also for tasks added on your other devices. Nothing extra is sent to the server for them.',
+    'desktop.toast.notificationHelp': 'Awwal’s notifications are managed in Windows Settings, under System, Notifications.',
+    'desktop.tip.notifSettings': 'Open Windows’ notification settings for Awwal.',
+    'desktop.privacy.line': 'Your tasks are stored only on this computer. Nothing about them is sent anywhere unless you turn on AI features or sync. Reminders are shown by the app itself, so nothing about them goes to the server.',
+    'desktop.menu.aiHint': 'Quick add, suggestions and Plan my day send the text you type to Claude, Anthropic’s AI, to process it. Voice recordings are sent to Cloudflare to turn them into text.',
+    'desktop.menu.storageNote': 'Your tasks are saved only in this app on this computer. Back them up now and then to keep them safe.',
+    'desktop.menu.storageNoteSync': 'Your tasks are saved in this app on this computer. Sync also keeps an encrypted copy on the sync server that only your devices can read; a copy unused for a year is removed. Back them up now and then too.',
+    'desktop.sync.factDevices': 'The desktop app and each browser are separate devices, even on the same computer. Turn on sync on the first one only. On every other device or browser, choose “Join with a code”: “Turn on sync” there would start a separate, empty sync.',
+    'desktop.sync.codeDevices': 'No other device is linked yet. A device is linked only when it joins with this code. The desktop app and each browser count as separate devices: on the other one, choose “Join with a code”, not “Turn on sync”.',
+    'desktop.guide.notifications.text': 'Turn on notifications to get reminders as Windows notifications, while Awwal is open or in the tray. Closing the window keeps it in the tray; Quit stops reminders.',
+    'desktop.guide.backup.text': 'Tasks are saved only in this app on this computer. Save them all to a file and restore them later on this or another device; restoring replaces the current list. A gentle reminder comes once a week, and you can turn it off here.',
+    'desktop.help.tip.backup': 'Tasks are kept only in this app on this computer, so make a backup now and then. The weekly reminder can be turned off in the menu.',
+    'desktop.help.tip.reminders': 'Reminders come as Windows notifications while Awwal is open or in the tray: closing the window keeps it running next to the clock, and Quit in its tray menu stops reminders. Click one to open its task, or use Complete or Snooze 10 minutes. Turn on Start with Windows in the tray menu to have them from the moment you sign in. Do Not Disturb hides reminders even when everything is on: turn it off in the notification centre, or add Awwal to priority notifications.',
   },
 
   ar: {
@@ -1959,6 +1978,24 @@ const STRINGS = {
     'help.tip.tips': 'مرّر المؤشر أو اضغط مطولًا على أي شيء لتعرف وظيفته، أو اضغط ؟ ثم اضغط على أي شيء لترى تلميحه.',
     'menu.helpMode': 'وضع المساعدة',
     'menu.helpModeHint': 'اضغط على أي شيء لتعرف وظيفته',
+
+    'push.reason.desktop': 'كل شيء جاهز. تصل التذكيرات وأول بأول مفتوح أو مصغّر بجانب الساعة. إغلاق النافذة يبقيه هناك، و«إنهاء» من قائمة أيقونته يوقف التذكيرات.',
+    'desktop.push.background': 'التذكيرات من بجانب الساعة',
+    'desktop.push.testSet': 'ضُبط تذكير تجريبي عند {time}. أغلق النافذة الآن (يبقى أول بأول بجانب الساعة)، وسيصل خلال دقيقة تقريبًا.',
+    'desktop.notify.testBody': 'التذكيرات وأول بأول مصغّر تعمل على هذا الحاسوب.',
+    'desktop.menu.notificationsHint': 'تصل التذكيرات إشعاراتٍ من Windows وأول بأول مفتوح أو مصغّر بجانب الساعة، ومع المزامنة تصل أيضًا للمهام المضافة على أجهزتك الأخرى. لا يُرسَل إلى الخادم شيء إضافي من أجلها.',
+    'desktop.toast.notificationHelp': 'تُدار إشعارات أول بأول من إعدادات Windows، ضمن النظام ثم الإشعارات.',
+    'desktop.tip.notifSettings': 'افتح إعدادات إشعارات Windows الخاصة بأول بأول.',
+    'desktop.privacy.line': 'مهامك محفوظة على هذا الحاسوب فقط. لا يُرسَل أي شيء عنها إلى أي مكان ما لم تفعّل ميزات الذكاء الاصطناعي أو المزامنة. والتطبيق نفسه يعرض التذكيرات، فلا يُرسَل شيء عنها إلى الخادم.',
+    'desktop.menu.aiHint': 'ترسل الإضافة السريعة والاقتراحات وخطة اليوم النص الذي تكتبه إلى كلود، الذكاء الاصطناعي من أنثروبيك، لمعالجته. وتُرسَل تسجيلات صوتك إلى كلاودفلير لتحويلها إلى نص.',
+    'desktop.menu.storageNote': 'مهامك محفوظة في هذا التطبيق على هذا الحاسوب فقط. احفظ نسخة احتياطية من حين لآخر لتبقى في أمان.',
+    'desktop.menu.storageNoteSync': 'مهامك محفوظة في هذا التطبيق على هذا الحاسوب، وتحتفظ المزامنة أيضًا بنسخة مشفّرة على خادم المزامنة لا تقرؤها إلا أجهزتك، وتُحذف النسخة التي لا تُستخدم لمدة عام. احفظ نسخة احتياطية من حين لآخر أيضًا.',
+    'desktop.sync.factDevices': 'تطبيق الحاسوب وكل متصفح أجهزة مستقلة، حتى على الحاسوب نفسه. شغّل المزامنة على الأول فقط، وعلى كل جهاز أو متصفح آخر اختر «الانضمام برمز»: فاختيار «تشغيل المزامنة» هناك يبدأ مزامنة منفصلة فارغة.',
+    'desktop.sync.codeDevices': 'لا يوجد جهاز آخر مرتبط بعد. لا يرتبط الجهاز إلا عندما ينضم بهذا الرمز. تطبيق الحاسوب وكل متصفح أجهزة منفصلة: على الجهاز الآخر اختر «الانضمام برمز» لا «تشغيل المزامنة».',
+    'desktop.guide.notifications.text': 'فعّل الإشعارات لتصلك التذكيرات إشعاراتٍ من Windows وأول بأول مفتوح أو مصغّر بجانب الساعة. إغلاق النافذة يبقيه هناك، و«إنهاء» يوقف التذكيرات.',
+    'desktop.guide.backup.text': 'مهامك محفوظة في هذا التطبيق على هذا الحاسوب فقط. احفظها كلها في ملف واستعدها لاحقًا على هذا الجهاز أو غيره، والاستعادة تستبدل القائمة الحالية. ويصلك تذكير لطيف مرة في الأسبوع، ويمكنك إيقافه من هنا.',
+    'desktop.help.tip.backup': 'مهامك محفوظة في هذا التطبيق على هذا الحاسوب فقط، فاحفظ نسخة احتياطية من حين لآخر. ويمكنك إيقاف التذكير الأسبوعي من القائمة.',
+    'desktop.help.tip.reminders': 'تصل التذكيرات إشعاراتٍ من Windows وأول بأول مفتوح أو مصغّر بجانب الساعة: إغلاق النافذة يبقيه يعمل هناك، و«إنهاء» من قائمة أيقونته يوقف التذكيرات. اضغط على التذكير لفتح مهمته، أو استخدم «إنجاز» أو «تأجيل 10 دقائق». فعّل «التشغيل مع Windows» من قائمة الأيقونة لتصلك منذ تسجيل الدخول. يُخفي وضع «عدم الإزعاج» التذكيرات حتى لو كان كل شيء مفعّلًا: أوقفه من مركز الإشعارات، أو أضف «أول بأول» إلى الإشعارات ذات الأولوية.',
   },
 };
 
@@ -1998,7 +2035,11 @@ function pluralCategory(count) {
 
 // t('toast.deleted', { count: 3 }). Number params are shaped by
 // formatDigits; string params (task names, dates) are used as given.
+// In the desktop app, its own words where the browser's differ
+const DESKTOP_APP = typeof window !== 'undefined' && !!window.awwalDesktop;
+
 function t(key, params = {}) {
+  if (DESKTOP_APP && `desktop.${key}` in STRINGS.en) key = `desktop.${key}`;
   let entry = STRINGS[currentLang][key] ?? STRINGS.en[key] ?? key;
   if (typeof entry === 'object') entry = entry[pluralCategory(params.count)] ?? entry.other;
   return entry.replace(/\{(\w+)\}/g, (match, name) => {

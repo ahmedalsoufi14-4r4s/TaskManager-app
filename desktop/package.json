@@ -1,0 +1,88 @@
+{
+  "name": "awwal-desktop",
+  "productName": "Awwal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tasks and reminders, in English and Arabic",
+  "author": "Ahmed Alsoufi",
+  "license": "UNLICENSED",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "icons": "node tools/make-icons.mjs",
+    "dist": "electron-builder --win nsis appx --x64",
+    "dist:nsis": "electron-builder --win nsis --x64",
+    "dist:store": "electron-builder --win appx --x64",
+    "verify": "node tools/verify-package.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.ahmedalsoufi.awwal",
+    "productName": "Awwal",
+    "executableName": "Awwal",
+    "copyright": "Copyright © 2027 Ahmed Alsoufi",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "appx"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Awwal",
+      "artifactName": "Awwal-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "appx": {
+      "identityName": "AhmedAlsoufi.Awwal",
+      "publisher": "CN=7C1363A4-16A0-4DB7-96D2-08A60127CDDF",
+      "publisherDisplayName": "Ahmed Alsoufi",
+      "displayName": "Awwal",
+      "applicationId": "Awwal",
+      "backgroundColor": "#2e1f6b",
+      "languages": [
+        "en-US",
+        "ar-SA"
+      ],
+      "showNameOnTiles": true,
+      "addAutoLaunchExtension": false,
+      "customManifestPath": "appxmanifest.xml",
+      "capabilities": [
+        "runFullTrust",
+        "internetClient",
+        "microphone",
+        "webcam"
+      ],
+      "minVersion": "10.0.19041.0",
+      "maxVersionTested": "10.0.26100.0",
+      "artifactName": "Awwal-${version}-store.${ext}"
+    }
+  }
+}

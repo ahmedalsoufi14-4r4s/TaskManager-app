@@ -3203,6 +3203,24 @@ let snoozedAt = {};
 // Shown through the service worker where notifications are allowed, for
 // Complete and Snooze; else as a plain notification from the page
 let notifyByWorker = false;
+// In the Windows desktop app (desktop/), its bridge: reminders show as
+// Windows notifications and keep coming while it is in the tray
+const desktopApp = window.awwalDesktop || null;
+let desktopPulled = 0;
+
+// In the desktop app's tray with sync on, a due reminder first waits for
+// one pull of the other devices' changes (at most 15 s), so a task
+// completed or moved there doesn't remind here. True while it waits.
+function desktopPullFirst() {
+  if (!desktopApp || document.visibilityState === 'visible' || !syncIsOn() || !window.runSync) return false;
+  const now = Date.now();
+  if (now - desktopPulled < 60000 || now - Number(localStorage.getItem('syncLast')) < 30000) return false;
+  desktopPulled = now;
+  Promise.race([window.runSync(), new Promise(resolve => setTimeout(resolve, 15000))])
+    .catch(() => {})
+    .then(checkNotifications);
+  return true;
+}
 
 function saveNotifiedIds() {
   localStorage.setItem('notifiedIds', JSON.stringify([...notifiedIds]));
@@ -3226,24 +3244,25 @@ function reminderItem(task) {
 
 function checkNotifications() {
   clearTimeout(reminderTimer);
-  if (notificationState() !== 'on') return;
+  if (notificationState() !== 'on') return desktopApp?.wakeAt(0);
 
   const now = Date.now();
-  const shown = [];
+  const due = [];
   let next = Infinity;
   tasks.forEach(task => {
     if (task.completed || task.sample || notifiedIds.has(task.id)) return;
     const item = reminderItem(task);
     const span = item && reminderWindow(item, snoozedAt[task.id]);
     if (!span || now >= span.until) return;
-    if (span.from > now) {
-      next = Math.min(next, span.from);
-      return;
-    }
+    if (span.from > now) next = Math.min(next, span.from);
+    else due.push(item);
+  });
+  if (due.length && desktopPullFirst()) return;
+  const shown = due.map(item => {
     showReminder(item, now);
-    notifiedIds.add(task.id);
-    delete snoozedAt[task.id];
-    shown.push(task.id);
+    notifiedIds.add(item.id);
+    delete snoozedAt[item.id];
+    return item.id;
   });
   if (shown.length) {
     saveNotifiedIds();
@@ -3254,10 +3273,18 @@ function checkNotifications() {
   }
   // Between the 30-second checks, a timer brings the next reminder on time
   if (next - now < 30000) reminderTimer = setTimeout(checkNotifications, next - now + 20);
+  // Timers in a hidden page can run late: the desktop app wakes it then
+  desktopApp?.wakeAt(Number.isFinite(next) ? next : 0);
 }
 
 function showReminder(item, now) {
   const { title, options } = reminderNotice(item, now);
+  // The desktop app shows it as a Windows notification with the same buttons
+  if (desktopApp) {
+    const [complete, snooze] = options.actions.map(action => action.title);
+    desktopApp.notify({ id: item.id, title, body: options.body, complete, snooze }).catch(() => {});
+    return;
+  }
   if (!notifyByWorker) return plainNotification(title, options);
   navigator.serviceWorker.ready
     .then(reg => reg.showNotification(title, options))
@@ -3320,8 +3347,10 @@ function isAppleMobile() {
   return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
-// Why this browser can't get reminders while the app is closed, or null
+// Why this browser can't get reminders while the app is closed, or null.
+// The desktop app has no Web Push: its tray keeps reminders coming.
 function pushBlocker() {
+  if (desktopApp) return 'desktop';
   const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   if (isAppleMobile() && !installed) return 'ios';
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !hasReminderStore) return 'unsupported';
@@ -3348,6 +3377,7 @@ function pushReason() {
   if (pushBlocker() === 'ios') return 'ios';
   const state = notificationState();
   if (state === 'unsupported' || state === 'blocked' || state === 'off') return state;
+  if (desktopApp) return 'desktop';
   return pushStatus || 'wait';
 }
 
@@ -3359,15 +3389,17 @@ function setText(el, key) {
 function renderPushStatus() {
   const permission = 'Notification' in window ? Notification.permission : 'unsupported';
   const reason = pushReason();
+  const on = reason === 'on' || reason === 'desktop';
   setText(document.getElementById('push-permission'), `push.permission.${permission}`);
-  setText(document.getElementById('push-background'), reason === 'on' ? 'push.on' : 'push.off');
+  setText(document.getElementById('push-background'), on ? 'push.on' : 'push.off');
   setText(document.getElementById('push-reason'), ['ios', 'brave', 'failed'].includes(reason) ? `menu.notifPush.${reason}`
     : reason === 'unsupported' ? 'menu.notifPush.unsupported' : `push.reason.${reason}`);
-  document.getElementById('btn-test-reminder').disabled = reason !== 'on';
+  document.getElementById('btn-test-reminder').disabled = !on;
 }
 
 // Send a test reminder: a real push from the server in the next minute (at
 // least 30 s away, time to close the app). The service worker shows it.
+// In the desktop app, the app itself shows it then, also from the tray.
 document.getElementById('btn-test-reminder').addEventListener('click', async (e) => {
   const button = e.currentTarget;
   const note = document.getElementById('push-test-note');
@@ -3375,12 +3407,16 @@ document.getElementById('btn-test-reminder').addEventListener('click', async (e)
   const minute = Math.ceil((Date.now() + 30000) / 60000);
   let ok = false;
   try {
-    await editReminders(['test'], d => { d.test = minute; });
-    await sendReminderTimes(true);
-    const { sent } = await readReminders(['sent']);
-    ok = !!sent && JSON.parse(sent)[0].includes(minute);
+    if (desktopApp) {
+      ok = await desktopApp.testReminder({ at: minute * 60000, title: t('notify.testTitle'), body: t('notify.testBody') });
+    } else {
+      await editReminders(['test'], d => { d.test = minute; });
+      await sendReminderTimes(true);
+      const { sent } = await readReminders(['sent']);
+      ok = !!sent && JSON.parse(sent)[0].includes(minute);
+    }
   } catch {}
-  if (!ok) reminderStore(['test'], d => { d.test = undefined; });
+  if (!ok && !desktopApp) reminderStore(['test'], d => { d.test = undefined; });
   const at = new Date(minute * 60000);
   // Windows Do Not Disturb hides a reminder that did arrive, so say where to look
   note.textContent = ok ? `${t('push.testSet', { time: formatClock(at.getHours(), at.getMinutes()) })} ${t('push.testMissed')}` : t('push.testFailed');
@@ -3521,8 +3557,50 @@ document.addEventListener('visibilitychange', () => {
 });
 
 document.getElementById('btn-notif-settings').addEventListener('click', () => {
-  showToast(() => t('toast.notificationHelp'));
+  // The desktop app opens Windows' notification settings
+  if (desktopApp) desktopApp.openNotificationSettings();
+  else showToast(() => t('toast.notificationHelp'));
 });
+
+// ── Desktop app ──
+// What the desktop app sends: a notification's click or button, a wake-up
+// (a reminder is due, the computer woke from sleep, or in the tray it is
+// time to pull other devices' changes) and the tray's New task
+function desktopReminder({ type, id } = {}) {
+  if (type === 'open') return id && openTaskFromReminder(id);
+  const task = tasks.find(item => item.id === id);
+  if (!task || task.completed) return;
+  if (type === 'complete') {
+    // As Complete on a notification while the app was closed (pending)
+    if (canComplete(task) || Date.now() < new Date(task.datetime).getTime()) completeTasks([id]);
+  } else if (type === 'snooze') {
+    const at = Date.now() + SNOOZE_MINUTES * 60000;
+    snoozedAt[id] = at;
+    if (notifiedIds.delete(id)) saveNotifiedIds();
+    reminderStore(['snoozed', 'notified'], d => {
+      d.snoozed = { ...d.snoozed, [id]: at };
+      d.notified = (d.notified || []).filter(item => item !== id);
+    });
+    checkNotifications();
+  }
+}
+
+async function desktopWake(reason) {
+  // Hidden (in the tray) with sync on: the other devices' changes first
+  if (reason !== 'reminder' && syncIsOn() && document.visibilityState !== 'visible' && window.runSync) {
+    await Promise.race([window.runSync(), new Promise(resolve => setTimeout(resolve, 15000))]).catch(() => {});
+  }
+  if (updateOverdueTasks()) applyFilterAndSearch();
+  loadReminderState();
+}
+
+if (desktopApp) {
+  desktopApp.onReminder(desktopReminder);
+  desktopApp.onWake(desktopWake);
+  desktopApp.onCommand(name => {
+    if (name === 'new-task' && !modalOverlay.classList.contains('active')) openModal();
+  });
+}
 
 // Export report, in the app's current language
 document.getElementById('btn-export').addEventListener('click', () => {
@@ -3735,6 +3813,8 @@ function setLanguage(lang, save = true) {
   applyLanguage();
   // Reminders shown while the app is closed use the new language too
   mirrorReminders();
+  // So does the desktop app's tray menu
+  desktopApp?.hello(currentLang);
 }
 
 btnLang.addEventListener('click', () => setLanguage(currentLang === 'ar' ? 'en' : 'ar'));
@@ -4115,6 +4195,8 @@ function init() {
     else openWelcome(true);
   }
   openShortcut();
+  // The desktop app: ready for its messages (and the tray menu's language)
+  desktopApp?.hello(currentLang);
 }
 
 // The app's shortcuts (manifest.webmanifest): ?shortcut=new opens the new

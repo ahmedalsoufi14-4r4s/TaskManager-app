@@ -35,7 +35,7 @@
       <!-- ENGLISH -->
       <article class="legal-doc" id="doc-en" lang="en" dir="ltr">
         <h1>Privacy policy</h1>
-        <p class="legal-meta">Awwal: Tasks &amp; Reminders · version 1.0.0 · last updated 30 December 2026</p>
+        <p class="legal-meta">Awwal: Tasks &amp; Reminders · version 1.0.0 · last updated 1 January 2027</p>
 
         <section>
           <h2>The short version</h2>
@@ -74,6 +74,17 @@
           <p>If you turn on notifications, your browser gives Awwal a push address from its push service (run by Google, Mozilla, Apple or Microsoft, depending on your browser). Our server stores that address, a hash of a secret code for your device, and the times your reminders are due. It never stores what a reminder is about: the notification text comes from the copy on your device. Turning notifications off in Awwal removes your schedule from the server at once, and a device that has not been used for 60 days is removed automatically.</p>
           <p>If you also use sync, each device with notifications on is linked to your sync space on the server, and your devices send the times the space's reminders are due. That way a task you add on one device also reminds on the others while they are closed. When such a reminder arrives, the device downloads the encrypted changes and decrypts them itself, so the server still only stores times, never what a task is about. A task completed or deleted on another device is never shown. Turning sync or notifications off on a device removes its link.</p>
           <p>On a computer, the browser must be running for reminders to arrive; the app itself can be closed.</p>
+        </section>
+
+        <section id="desktop">
+          <h2>The Windows desktop app</h2>
+          <p>Awwal for Windows (from the Microsoft Store or its installer) shows this same web app in its own window and keeps its data in its own storage on your computer, separate from your browsers. Uninstalling it removes that data. Everything above applies to it, with these differences:</p>
+          <ul>
+            <li>Reminders are shown by the app itself as Windows notifications, while it is open or in the tray next to the clock. It uses no push service, so nothing about your reminders is stored on our server for it. Closing the window keeps it in the tray; Quit in its tray menu stops it and its reminders.</li>
+            <li>With sync on, while it is in the tray it asks our server for your other devices' encrypted changes every few minutes, and just before a reminder is due, so a task added or completed elsewhere reminds correctly. These requests carry only your space's identifier, like any sync.</li>
+            <li>Voice input always records (up to 30 seconds) and uses our server, as described under Voice input, since the desktop app has no speech recognition of its own.</li>
+            <li>It can use the microphone, the camera (to scan a sync QR code), notifications and the clipboard (to copy your sync code), only on Awwal's own pages. Links to other sites open in your browser. Start with Windows is off until you turn it on in the tray menu.</li>
+          </ul>
         </section>
 
         <section>
@@ -116,7 +127,7 @@
       <!-- ARABIC -->
       <article class="legal-doc" id="doc-ar" lang="ar" dir="rtl">
         <h1>سياسة الخصوصية</h1>
-        <p class="legal-meta">أول بأول: مهام وتذكيرات · الإصدار 1.0.0 · آخر تحديث 30 ديسمبر 2026</p>
+        <p class="legal-meta">أول بأول: مهام وتذكيرات · الإصدار 1.0.0 · آخر تحديث 1 يناير 2027</p>
 
         <section>
           <h2>باختصار</h2>
@@ -155,6 +166,17 @@
           <p>إذا فعّلت الإشعارات يمنح متصفحك «أول بأول» عنوان إشعارات من خدمة الإشعارات التابعة له (تديرها Google أو Mozilla أو Apple أو Microsoft بحسب متصفحك). ويحفظ خادمنا هذا العنوان، وبصمة (hash) لرمز سري خاص بجهازك، ومواعيد استحقاق تذكيراتك. ولا يحفظ أبدًا موضوع التذكير: نص الإشعار يأتي من النسخة الموجودة على جهازك. وإيقاف الإشعارات في «أول بأول» يحذف جدولك من الخادم فورًا، ويُحذَف تلقائيًا أي جهاز لم يُستخدم لمدة 60 يومًا.</p>
           <p>وإذا استخدمت المزامنة أيضًا، يُربط كل جهاز مفعّلة فيه الإشعارات بمساحة المزامنة الخاصة بك على الخادم، وترسل أجهزتك مواعيد استحقاق تذكيرات هذه المساحة. وبذلك تصلك تذكيرات المهمة التي تضيفها على جهاز ما على أجهزتك الأخرى وهي مغلقة. وعند وصول تذكير كهذا ينزّل الجهاز التغييرات المشفّرة ويفك تشفيرها بنفسه، فيبقى الخادم لا يحفظ إلا المواعيد، ولا يعرف أبدًا موضوع أي مهمة. ولا يظهر أبدًا تذكير لمهمة أُنجزت أو حُذفت على جهاز آخر. وإيقاف المزامنة أو الإشعارات على جهاز يزيل ربطه.</p>
           <p>على الحاسوب يجب أن يكون المتصفح قيد التشغيل لتصل التذكيرات، أما التطبيق نفسه فيمكن إغلاقه.</p>
+        </section>
+
+        <section id="desktop-ar">
+          <h2>تطبيق Windows</h2>
+          <p>يعرض «أول بأول» لنظام Windows (من Microsoft Store أو من ملف التثبيت) تطبيق الويب نفسه في نافذته الخاصة، ويحفظ بياناته في مساحة تخزين خاصة به على حاسوبك، منفصلة عن متصفحاتك. وإزالة التطبيق تحذف تلك البيانات. ينطبق عليه كل ما سبق، مع هذه الفروق:</p>
+          <ul>
+            <li>يعرض التطبيق نفسه التذكيرات إشعاراتٍ من Windows وهو مفتوح أو مصغّر بجانب الساعة. ولا يستخدم أي خدمة إشعارات، فلا يُحفَظ على خادمنا شيء عن تذكيراتك من أجله. إغلاق النافذة يبقيه بجانب الساعة، و«إنهاء» من قائمة أيقونته يوقفه ويوقف تذكيراته.</li>
+            <li>عند تفعيل المزامنة، يطلب وهو مصغّر تغييرات أجهزتك الأخرى المشفّرة من خادمنا كل بضع دقائق، وقبيل موعد أي تذكير، لتصلك تذكيرات المهام المضافة أو المنجزة في مكان آخر بشكل صحيح. ولا تحمل هذه الطلبات إلا معرّف مساحتك، كأي مزامنة.</li>
+            <li>يسجّل الإدخال الصوتي دائمًا (حتى 30 ثانية) ويستخدم خادمنا كما هو موضّح في قسم الإدخال الصوتي، لأن تطبيق الحاسوب لا يملك تعرّفًا على الكلام خاصًّا به.</li>
+            <li>يمكنه استخدام الميكروفون والكاميرا (لمسح رمز QR للمزامنة) والإشعارات والحافظة (لنسخ رمز المزامنة)، في صفحات «أول بأول» نفسها فقط. وتُفتح روابط المواقع الأخرى في متصفحك. و«التشغيل مع Windows» متوقف حتى تفعّله من قائمة الأيقونة.</li>
+          </ul>
         </section>
 
         <section>

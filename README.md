@@ -6,6 +6,8 @@ Awwal is a fast, private task manager that works offline, installs like an app, 
 
 **Live app: https://ahmedalsoufi14-4r4s.github.io/TaskManager-app/**
 
+**Windows app:** [`desktop/`](desktop/) is a real desktop app (Electron) for the Microsoft Store. It shows the live app in its own window, stays in the tray and reminds with Windows notifications while its window is closed.
+
 <p align="center">
   <img src="docs/images/desktop-light.png" alt="Awwal on a desktop in light theme, with overdue, today and upcoming tasks" width="820">
 </p>
@@ -165,6 +167,7 @@ tour.*                                     welcome tour and help
 reminders.js                               reminder rules and text, shared with sw.js
 sw.js, manifest.webmanifest                offline, install, reminders while closed
 worker/                                    the Cloudflare Worker
+desktop/                                   the Windows app (Electron): tray, notifications, Store package
 docs/                                      architecture notes and images
 CHANGELOG.md                               what changed in each version
 ```

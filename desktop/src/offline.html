@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Awwal</title>
+  <link rel="stylesheet" href="offline.css" />
+</head>
+<body>
+  <div class="band" aria-hidden="true"></div>
+  <main class="card" id="card">
+    <!-- A cloud with a broken link, in the main colour, and a yellow spark -->
+    <svg class="art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <path class="art-cloud" d="M48 92h66a24 24 0 0 0 2-48 34 34 0 0 0-64-6 26 26 0 0 0-4 54z" />
+      <path class="art-line" d="M66 66l10-10M86 66l10-10" />
+      <circle class="art-dot" cx="81" cy="82" r="4" />
+      <path class="art-spark" d="M128 18l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" />
+    </svg>
+    <h1 id="title"></h1>
+    <p id="body"></p>
+    <div class="actions">
+      <button type="button" class="retry" id="retry"></button>
+      <button type="button" class="lang" id="lang"></button>
+    </div>
+    <p class="note" id="note" role="status"></p>
+  </main>
+  <script src="offline.js"></script>
+</body>
+</html>
